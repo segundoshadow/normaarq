@@ -19,6 +19,16 @@ def get_client():
             "Supabase no está configurado. Añadí [supabase].url y "
             "[supabase].secret_key en los secretos de Streamlit."
         )
+    # Supabase Python client expects the project root URL, not the Data API
+    # endpoint. Accept either form to avoid /rest/v1/rest/v1/... requests.
+    url = str(url).strip().rstrip("/")
+    if url.endswith("/rest/v1"):
+        url = url[:-len("/rest/v1")].rstrip("/")
+    if not re.match(r"^https://[^/]+$", url):
+        raise ValueError(
+            "La URL de Supabase debe ser la URL raíz del proyecto "
+            "(https://<project-ref>.supabase.co), sin rutas como /rest/v1."
+        )
     return create_client(url, key)
 
 

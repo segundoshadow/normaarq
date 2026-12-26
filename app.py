@@ -186,7 +186,8 @@ elif section == "Consulta documental":
                 results = (find_pages(query, jurisdiction, limit) if search_scope == "Páginas de documentos" else search_articles(query, jurisdiction, limit))
             except Exception as exc:
                 st.error(f"No se pudo ejecutar la búsqueda en Supabase: {type(exc).__name__}: {exc}")
-                st.info("Verificá que la migración 002_full_text_search.sql esté aplicada y que el backend conserve permisos para ejecutar search_document_pages.")
+                required_migration = "005_document_articles.sql" if search_scope == "Artículos registrados" else "002_full_text_search.sql"
+                st.info(f"Verificá que la migración {required_migration} esté aplicada y que el backend conserve permisos para ejecutar la búsqueda seleccionada.")
                 results = None
             if results == []:
                 st.warning("No se encontraron coincidencias en el conjunto seleccionado. Esto no demuestra que la disposición no exista: puede faltar incorporar el documento o registrar sus artículos.")
@@ -494,15 +495,19 @@ elif section == "Biblioteca":
                         with p2:
                             article_page_end = st.number_input("Página final del PDF", min_value=1, value=1, step=1)
                         article_method = st.selectbox("Método de incorporación", ["manual", "import", "pdf_text_heuristic", "ocr"])
-                        article_note = st.text_input("Nota de contraste / evidencia")
+                        article_review = st.selectbox("Estado de revisión de extracción", ["pendiente", "revisado", "rechazado"])
+                        article_verification = st.selectbox("Verificación contra fuente oficial", ["sin_verificar", "verificado", "requiere_revision"])
+                        article_note = st.text_input("Nota de contraste / evidencia (obligatoria si se marca verificado)")
                         article_submit = st.form_submit_button("Guardar artículo")
                     if article_submit:
                         try:
+                            if article_verification == "verificado" and not article_note.strip():
+                                raise ValueError("Para marcar un artículo como verificado, registrá la evidencia del contraste.")
                             save_document_article(
                                 article_doc_id, article_number, article_content,
                                 int(article_page_start), int(article_page_end),
-                                article_title, article_method, "pendiente",
-                                "sin_verificar", article_note
+                                article_title, article_method, article_review,
+                                article_verification, article_note
                             )
                             st.success("Artículo guardado como pendiente de revisión y verificación.")
                             st.rerun()

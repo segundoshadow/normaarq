@@ -4,7 +4,7 @@ from datetime import date, datetime
 from pypdf import PdfReader
 from online_normative import search_official_sources
 from source_registry import OFFICIAL_SOURCES, CATALOG_CHECKED_AT
-from official_import import download_official_pdf, OfficialDownloadError
+from official_import import download_official_pdf, split_pdf_into_parts, OfficialDownloadError
 from storage import (search_pages, metrics, list_documents, save_document, delete_document,
                      list_document_relations, save_document_relation, delete_document_relation,
                      create_backup_archive, list_normative_families, save_normative_family,
@@ -289,7 +289,7 @@ elif section == "Biblioteca":
                     except Exception as exc:
                         st.error(f"No se pudo incorporar {file.name}: {type(exc).__name__}: {exc}")
         st.markdown("### Importación desde URL oficial")
-        st.caption("Descarga únicamente desde dominios HTTPS oficiales de la jurisdicción elegida. Se comprueba cada redirección, el tipo de archivo, su firma PDF y un máximo de 49 MiB por archivo (el bucket admite 50 MiB). Los textos descargados quedan sin verificar.")
+        st.caption("Descarga únicamente desde dominios HTTPS oficiales de la jurisdicción elegida. Se comprueba cada redirección, el tipo de archivo, su firma PDF hasta 250 MiB por documento fuente. Los archivos se dividen automáticamente en partes de hasta 40 MiB para Supabase Free; los textos quedan sin verificar.")
         with st.expander("Incorporar PDF desde un portal oficial", expanded=False):
             with st.form("official_pdf_import_form", clear_on_submit=True):
                 official_url = st.text_input("URL directa del PDF oficial", placeholder="https://...")
@@ -307,27 +307,62 @@ elif section == "Biblioteca":
                 try:
                     payload, final_url = download_official_pdf(official_url.strip(), official_jurisdiction)
                     reader = PdfReader(io.BytesIO(payload))
-                    extracted = []
+                    extracted_by_page = []
                     for page_num, page in enumerate(reader.pages, start=1):
                         page_text = page.extract_text(extraction_mode="layout") or ""
                         if page_text.strip():
-                            extracted.append((page_num, page_text))
-                    if not extracted:
+                            extracted_by_page.append((page_num, page_text))
+                    if not extracted_by_page:
                         st.warning("El PDF no contiene texto extraíble. No se incorporó; requiere OCR y revisión.")
                     else:
-                        saved, message = save_document(
-                            official_filename.strip() or "documento_oficial.pdf",
-                            official_jurisdiction, official_type, official_number,
-                            None, "Sin verificar", final_url,
-                            official_notes or "Descargado desde un dominio oficial permitido. Vigencia y contenido pendientes de verificación.",
-                            payload, extracted,
-                            official_source_name=official_name.strip() or "Portal oficial",
-                            source_checked_at=date.today(),
-                        )
-                        if saved:
-                            st.success(f"{message}: {len(extracted)} páginas indexadas. El documento quedó sin verificar.")
+                        parts = split_pdf_into_parts(payload)
+                        base_name = official_filename.strip() or "documento_oficial.pdf"
+                        if len(parts) == 1:
+                            parts_to_save = [(base_name, parts[0][0], parts[0][1], parts[0][2])]
                         else:
-                            st.info(message)
+                            stem = base_name[:-4] if base_name.lower().endswith(".pdf") else base_name
+                            total_parts = len(parts)
+                            parts_to_save = [
+                                (f"{stem}_parte_{index:02d}_de_{total_parts:02d}.pdf", part_bytes, page_start, page_end)
+                                for index, (part_bytes, page_start, page_end) in enumerate(parts, start=1)
+                            ]
+                        saved_count = 0
+                        indexed_pages = 0
+                        for part_index, (part_name, part_bytes, page_start, page_end) in enumerate(parts_to_save, start=1):
+                            part_pages = [
+                                (number, text)
+                                for number, text in extracted_by_page
+                                if page_start <= number <= page_end
+                            ]
+                            part_notes = (
+                                (official_notes.strip() + " | ") if official_notes.strip() else ""
+                            ) + (
+                                f"Parte {part_index}/{len(parts_to_save)} del PDF oficial original; "
+                                f"páginas originales {page_start}-{page_end}. "
+                                "Orden y contenido conservados; vigencia y texto pendientes de verificación."
+                            )
+                            saved, message = save_document(
+                                part_name, official_jurisdiction, official_type, official_number,
+                                None, "Sin verificar", final_url, part_notes,
+                                part_bytes, part_pages,
+                                official_source_name=official_name.strip() or "Portal oficial",
+                                source_checked_at=date.today(),
+                            )
+                            if saved:
+                                saved_count += 1
+                                indexed_pages += len(part_pages)
+                            else:
+                                st.info(message)
+                        if saved_count:
+                            st.success(
+                                f"Importación completada: {saved_count} parte(s), "
+                                f"{indexed_pages} páginas indexadas de {len(reader.pages)} páginas originales. "
+                                "Se conserva la numeración original y el documento queda sin verificar."
+                            )
+                        elif len(parts_to_save) == 1:
+                            st.info("El documento ya estaba incorporado.")
+                        else:
+                            st.warning("No se incorporó ninguna parte nueva; verificá si ya estaban cargadas.")
                 except (OfficialDownloadError, ValueError) as exc:
                     st.error(f"No se pudo incorporar el PDF oficial: {exc}")
                 except Exception as exc:

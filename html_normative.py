@@ -46,7 +46,7 @@ def _decode_html(body: bytes, declared_encoding: str | None) -> str:
     if not candidates:
         return body.decode("utf-8", errors="replace")
     def score(decoded):
-        lines = BeautifulSoup(decoded, "html.parser").get_text("\\n").splitlines()
+        lines = BeautifulSoup(decoded, "html.parser").get_text("\n").splitlines()
         headings = sum(bool(ARTICLE_RE.match(line)) for line in lines)
         return (headings, -decoded.count("�"), -decoded.count("Ã"), -decoded.count("Â"))
     return max(candidates, key=score)

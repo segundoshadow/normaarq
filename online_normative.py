@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from io import BytesIO
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, urlparse
 import xml.etree.ElementTree as ET
 
 import requests
@@ -51,10 +51,10 @@ def _is_official(url: str, allowed_domains: list[str]) -> bool:
 
 def _unwrap_ddg(url: str) -> str:
     parsed = urlparse(url)
-    if (parsed.hostname or "").lower().endswith("duckduckgo.com") and parsed.path.startswith("/l/"):
+    host = (parsed.hostname or "").lower().rstrip(".")\n    if (host == "duckduckgo.com" or host.endswith(".duckduckgo.com")) and parsed.path.startswith("/l/"):
         target = parse_qs(parsed.query).get("uddg", [""])[0]
         if target:
-            return unquote(target)
+            return target
     return url
 
 

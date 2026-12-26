@@ -81,7 +81,7 @@ def parse_article_units(html: str):
         content = "\n".join(body_lines).strip()
         articles.append({
             "article_number": number,
-            "article_title": title or None,
+            "article_title": None,
             "content": content,
             "source_locator": f"Artículo {number}",
         })

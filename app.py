@@ -202,9 +202,17 @@ elif section == "Biblioteca":
                 number = st.text_input("Número / identificación", placeholder="Ej.: Ley 6099 / Decreto-Ley 8912/77")
                 sanction_date = st.date_input("Fecha de sanción", value=None)
                 publication_date = st.date_input("Fecha de publicación oficial", value=None)
+                norm_year = st.number_input("Año de la norma", min_value=1800, max_value=2200, value=2026, step=1)
+                issuing_authority = st.text_input("Autoridad emisora", placeholder="Ej.: Legislatura CABA / Poder Ejecutivo provincial")
+                publication_reference = st.text_input("Boletín / referencia de publicación", placeholder="Ej.: BO CABA N.º ...")
             with right:
                 status = st.selectbox("Estado de vigencia (declarado)", ["Sin verificar", "Vigente", "Modificada", "Derogada", "Texto ordenado"])
                 consolidated_at = st.date_input("Fecha de corte del texto ordenado", value=None)
+                effective_from = st.date_input("Vigencia desde", value=None)
+                effective_to = st.date_input("Vigencia hasta (si corresponde)", value=None)
+                status_verified_at = st.date_input("Vigencia verificada al", value=None)
+                status_evidence_url = st.text_input("Fuente que acredita el estado", placeholder="URL oficial de modificatoria / derogación / texto vigente")
+                source_checked_at = st.date_input("Fuente consultada el", value=None)
                 source_name = st.text_input("Organismo / fuente oficial", placeholder="Ej.: Boletín Oficial / Sistema de Información Normativa")
                 source_url = st.text_input("URL de fuente oficial", placeholder="https://...")
                 notes = st.text_area("Notas de catalogación", placeholder="Modificatorias, alcance, anexos, observaciones...")
@@ -232,6 +240,14 @@ elif section == "Biblioteca":
                             publication_date=publication_date,
                             consolidated_at=consolidated_at,
                             official_source_name=source_name,
+                            norm_year=int(norm_year),
+                            issuing_authority=issuing_authority,
+                            publication_reference=publication_reference,
+                            effective_from=effective_from,
+                            effective_to=effective_to,
+                            status_verified_at=status_verified_at,
+                            status_evidence_url=status_evidence_url,
+                            source_checked_at=source_checked_at,
                         )
                         if saved:
                             st.success(f"{message}: {len(extracted)} páginas guardadas en Supabase.")
@@ -250,6 +266,11 @@ elif section == "Biblioteca":
                         st.write(f"**Ámbito:** {item.get('municipality') or item['jurisdiction']}")
                         st.write(f"**Sanción:** {item.get('sanction_date') or 'Sin dato'} | **Publicación:** {item.get('publication_date') or 'Sin dato'}")
                         st.write(f"**Texto ordenado al:** {item.get('consolidated_at') or 'Sin dato'} | **Páginas indexadas:** {page_counts.get(item['id'], 0)}")
+                        st.write(f"**Año / autoridad:** {item.get('norm_year') or 'Sin dato'} · {item.get('issuing_authority') or 'Sin dato'}")
+                        st.write(f"**Vigencia declarada:** {item.get('effective_from') or 'Sin fecha'} a {item.get('effective_to') or 'sin fecha de cierre'}")
+                        st.write(f"**Verificada al:** {item.get('status_verified_at') or 'Sin verificar'} · **Fuente consultada:** {item.get('source_checked_at') or 'Sin dato'}")
+                        if item.get("status_evidence_url"):
+                            st.markdown(f"[Evidencia del estado de vigencia]({item['status_evidence_url']})")
                         if item.get("official_source_name"):
                             st.write(f"**Fuente oficial:** {item['official_source_name']}")
                         if item.get("official_source_url"):
@@ -261,7 +282,7 @@ elif section == "Biblioteca":
                 st.info("Todavía no hay documentos cargados.")
         except Exception as exc:
             st.error(f"No se pudo conectar con la biblioteca persistente: {type(exc).__name__}: {exc}")
-        st.caption("Los estados de vigencia son datos declarados por quien cataloga el documento; todavía no se verifican automáticamente.")
+        st.caption("Los estados y períodos de vigencia son datos catalogados, no inferidos automáticamente. Registrá fecha y evidencia oficial de verificación; las relaciones entre normas se incorporarán en la siguiente etapa.")
 
 elif section == "Análisis de proyecto":
     page_header("DATOS DEL PROYECTO", "Análisis preliminar", "Registrá información parcelaria y del proyecto. Los resultados son descriptivos, no una verificación normativa.")

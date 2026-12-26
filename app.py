@@ -653,7 +653,8 @@ elif section == "Biblioteca":
                 articles = list_document_articles(selected_article_doc)
                 if articles:
                     for article in articles:
-                        with st.expander(f'Artículo {article["article_number"]} · págs. {article["page_start"]}–{article["page_end"]}'):
+                        article_location = (f'págs. {article["page_start"]}–{article["page_end"]}' if article.get("page_start") else (article.get("source_locator") or "Ubicador no disponible"))
+                        with st.expander(f'Artículo {article["article_number"]} · {article_location}'):
                             if article.get("article_title"):
                                 st.write("**" + article["article_title"] + "**")
                             st.text(article["content"])

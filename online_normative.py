@@ -1,21 +1,26 @@
 """Búsqueda en línea de normativa en fuentes oficiales argentinas.
 
-MVP sin clave de API: utiliza resultados HTML de DuckDuckGo restringidos a
-dominios oficiales y recupera páginas/PDF para mostrar evidencia textual.
-No determina por sí solo la vigencia jurídica de una norma.
+Usa dos índices públicos como localizadores (Bing RSS y DuckDuckGo HTML).
+Solo acepta enlaces cuyo host pertenezca a los dominios oficiales configurados.
+La búsqueda externa no certifica vigencia ni exhaustividad normativa.
 """
 from __future__ import annotations
 
 from datetime import datetime, timezone
 from io import BytesIO
 from urllib.parse import parse_qs, unquote, urlparse
+import xml.etree.ElementTree as ET
 
 import requests
 from bs4 import BeautifulSoup
 from pypdf import PdfReader
 
 HEADERS = {
-    "User-Agent": "NormaArq/0.1 (herramienta de investigacion normativa; contacto: administrador del sitio)"
+    "User-Agent": (
+        "Mozilla/5.0 (compatible; NormaArq/0.2; "
+        "+https://github.com/segundoshadow/normaarq)"
+    ),
+    "Accept-Language": "es-AR,es;q=0.9,en;q=0.7",
 }
 OFFICIAL_DOMAINS = {
     "CABA": [
@@ -29,64 +34,125 @@ OFFICIAL_DOMAINS = {
         "gba.gob.ar",
     ],
 }
-MAX_RESULTS_PER_DOMAIN = 3
+MAX_RESULTS_PER_DOMAIN = 4
 MAX_DOWNLOAD_BYTES = 12 * 1024 * 1024
 MAX_PDF_PAGES = 40
+TIMEOUT = (6, 18)
 
 
 def _is_official(url: str, allowed_domains: list[str]) -> bool:
-    host = (urlparse(url).hostname or "").lower()
-    return any(host == domain or host.endswith("." + domain) for domain in allowed_domains)
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower().rstrip(".")
+    return parsed.scheme == "https" and any(
+        host == domain or host.endswith("." + domain)
+        for domain in allowed_domains
+    )
 
 
 def _unwrap_ddg(url: str) -> str:
     parsed = urlparse(url)
-    if "duckduckgo.com" in (parsed.hostname or "") and parsed.path.startswith("/l/"):
+    if (parsed.hostname or "").lower().endswith("duckduckgo.com") and parsed.path.startswith("/l/"):
         target = parse_qs(parsed.query).get("uddg", [""])[0]
         if target:
             return unquote(target)
     return url
 
 
-def _search_domain(query: str, domain: str, session: requests.Session) -> list[dict]:
-    search_url = "https://html.duckduckgo.com/html/"
+def _bing_rss_search(query: str, domain: str, session: requests.Session) -> list[dict]:
     response = session.get(
-        search_url,
-        params={"q": f"site:{domain} {query}", "kl": "ar-es"},
-        timeout=15,
+        "https://www.bing.com/search",
+        params={"format": "rss", "q": f"site:{domain} {query}"},
+        timeout=TIMEOUT,
     )
     response.raise_for_status()
-    soup = BeautifulSoup(response.text, "html.parser")
+    root = ET.fromstring(response.content)
     found = []
-    seen = set()
-    for item in soup.select(".result"):
-        anchor = item.select_one(".result__a")
-        if not anchor or not anchor.get("href"):
+    for item in root.findall(".//item"):
+        link = (item.findtext("link") or "").strip()
+        if not _is_official(link, [domain]):
             continue
-        url = _unwrap_ddg(anchor["href"])
-        if not url.startswith("https://") or not _is_official(url, [domain]) or url in seen:
-            continue
-        seen.add(url)
-        snippet_node = item.select_one(".result__snippet")
         found.append({
-            "title": anchor.get_text(" ", strip=True),
-            "url": url,
-            "snippet": snippet_node.get_text(" ", strip=True) if snippet_node else "",
+            "title": (item.findtext("title") or link).strip(),
+            "url": link,
+            "snippet": (item.findtext("description") or "").strip(),
+            "provider": "Bing RSS",
         })
         if len(found) >= MAX_RESULTS_PER_DOMAIN:
             break
     return found
 
 
+def _ddg_html_search(query: str, domain: str, session: requests.Session) -> list[dict]:
+    response = session.get(
+        "https://html.duckduckgo.com/html/",
+        params={"q": f"site:{domain} {query}", "kl": "ar-es"},
+        timeout=TIMEOUT,
+    )
+    response.raise_for_status()
+    soup = BeautifulSoup(response.text, "html.parser")
+    found, seen = [], set()
+    # Selectores habituales y alternativa tolerante a cambios menores del HTML.
+    anchors = soup.select(".result__a")
+    if not anchors:
+        anchors = soup.select("a[href]")
+    for anchor in anchors:
+        href = anchor.get("href", "").strip()
+        url = _unwrap_ddg(href)
+        if not _is_official(url, [domain]) or url in seen:
+            continue
+        seen.add(url)
+        container = anchor.find_parent(class_="result") or anchor.parent
+        snippet_node = (
+            container.select_one(".result__snippet")
+            if container and hasattr(container, "select_one") else None
+        )
+        found.append({
+            "title": anchor.get_text(" ", strip=True) or url,
+            "url": url,
+            "snippet": snippet_node.get_text(" ", strip=True) if snippet_node else "",
+            "provider": "DuckDuckGo",
+        })
+        if len(found) >= MAX_RESULTS_PER_DOMAIN:
+            break
+    page_text = soup.get_text(" ", strip=True).lower()
+    if not found and any(marker in page_text for marker in ("captcha", "anomaly", "unusual traffic")):
+        raise RuntimeError("DuckDuckGo presentó una pantalla de bloqueo o verificación.")
+    return found
+
+
+def _search_domain(query: str, domain: str, session: requests.Session) -> tuple[list[dict], list[str]]:
+    found, diagnostics = [], []
+    seen = set()
+    providers = (
+        ("Bing RSS", _bing_rss_search),
+        ("DuckDuckGo", _ddg_html_search),
+    )
+    for provider_name, search_fn in providers:
+        try:
+            items = search_fn(query, domain, session)
+            for item in items:
+                if item["url"] not in seen:
+                    seen.add(item["url"])
+                    found.append(item)
+            diagnostics.append(f"{domain} · {provider_name}: {len(items)} resultado(s)")
+        except requests.RequestException as exc:
+            diagnostics.append(f"{domain} · {provider_name}: error de conexión ({type(exc).__name__})")
+        except (ET.ParseError, RuntimeError, ValueError) as exc:
+            diagnostics.append(f"{domain} · {provider_name}: {str(exc) or type(exc).__name__}")
+        if len(found) >= MAX_RESULTS_PER_DOMAIN:
+            break
+    return found[:MAX_RESULTS_PER_DOMAIN], diagnostics
+
+
 def _extract_source(url: str, session: requests.Session) -> tuple[str, str]:
-    response = session.get(url, timeout=20, stream=True, allow_redirects=True)
+    response = session.get(url, timeout=TIMEOUT, stream=True, allow_redirects=True)
     response.raise_for_status()
     final_url = response.url
-    if not _is_official(final_url, list({d for group in OFFICIAL_DOMAINS.values() for d in group})):
+    all_domains = [d for group in OFFICIAL_DOMAINS.values() for d in group]
+    if not _is_official(final_url, all_domains):
         raise ValueError("La dirección final no pertenece a un dominio oficial admitido.")
     content_type = response.headers.get("content-type", "").lower()
-    chunks = []
-    size = 0
+    chunks, size = [], 0
     for chunk in response.iter_content(65536):
         size += len(chunk)
         if size > MAX_DOWNLOAD_BYTES:
@@ -98,43 +164,44 @@ def _extract_source(url: str, session: requests.Session) -> tuple[str, str]:
         reader = PdfReader(BytesIO(data))
         pages = []
         for page in reader.pages[:MAX_PDF_PAGES]:
-            text = page.extract_text() or ""
-            if text.strip():
-                pages.append(text)
+            page_text = page.extract_text() or ""
+            if page_text.strip():
+                pages.append(page_text)
         return "PDF", "\n\n".join(pages)[:18000]
 
     soup = BeautifulSoup(data, "html.parser")
     for node in soup(["script", "style", "nav", "footer", "header", "noscript", "form"]):
         node.decompose()
     main = soup.find("main") or soup.find("article") or soup.body or soup
-    text = main.get_text("\n", strip=True)
-    return "HTML", text[:18000]
+    return "HTML", main.get_text("\n", strip=True)[:18000]
 
 
 def search_official_sources(query: str, jurisdiction: str = "Todas", max_results: int = 8) -> dict:
-    """Busca documentos oficiales y devuelve fragmentos con trazabilidad."""
+    """Busca fuentes oficiales y devuelve resultados, errores y diagnóstico por proveedor."""
     query = (query or "").strip()
+    now = datetime.now(timezone.utc).isoformat()
     if len(query) < 3:
-        return {"results": [], "errors": ["La consulta debe tener al menos 3 caracteres."],
-                "searched_at": datetime.now(timezone.utc).isoformat(), "domains": []}
+        return {
+            "results": [],
+            "errors": ["La consulta debe tener al menos 3 caracteres."],
+            "diagnostics": [],
+            "searched_at": now,
+            "domains": [],
+        }
 
     jurisdictions = list(OFFICIAL_DOMAINS) if jurisdiction == "Todas" else [jurisdiction]
     session = requests.Session()
     session.headers.update(HEADERS)
-    candidates = []
-    errors = []
-    searched_domains = []
+    candidates, diagnostics, errors, searched_domains = [], [], [], []
 
     for jur in jurisdictions:
         for domain in OFFICIAL_DOMAINS.get(jur, []):
             searched_domains.append(domain)
-            try:
-                candidates.extend((jur, item) for item in _search_domain(query, domain, session))
-            except Exception as exc:
-                errors.append(f"{domain}: no se pudo completar la búsqueda ({type(exc).__name__}).")
+            items, domain_diagnostics = _search_domain(query, domain, session)
+            candidates.extend((jur, item) for item in items)
+            diagnostics.extend(domain_diagnostics)
 
-    results = []
-    seen = set()
+    results, seen = [], set()
     for jur, item in candidates:
         url = item["url"]
         if url in seen:
@@ -147,27 +214,36 @@ def search_official_sources(query: str, jurisdiction: str = "Todas", max_results
                 "title": item["title"],
                 "url": url,
                 "snippet": item["snippet"],
+                "provider": item["provider"],
                 "content_type": kind,
                 "excerpt": extracted[:6500],
                 "retrieved_at": datetime.now(timezone.utc).isoformat(),
             })
         except Exception as exc:
+            errors.append(f"{url}: no se pudo recuperar el documento ({type(exc).__name__}: {str(exc)[:180]}).")
             results.append({
                 "jurisdiction": jur,
                 "title": item["title"],
                 "url": url,
                 "snippet": item["snippet"],
+                "provider": item["provider"],
                 "content_type": "No recuperado",
                 "excerpt": "",
-                "retrieval_error": f"No se pudo recuperar el documento ({type(exc).__name__}).",
+                "retrieval_error": f"{type(exc).__name__}: {str(exc)[:180]}",
                 "retrieved_at": datetime.now(timezone.utc).isoformat(),
             })
         if len(results) >= max_results:
             break
 
+    if not candidates:
+        errors.append(
+            "Los proveedores de búsqueda no devolvieron enlaces oficiales. "
+            "Esto no significa que la norma no exista; puede tratarse de indexación, bloqueo o conectividad."
+        )
     return {
         "results": results,
         "errors": errors,
+        "diagnostics": diagnostics,
         "searched_at": datetime.now(timezone.utc).isoformat(),
         "domains": searched_domains,
     }

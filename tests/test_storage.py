@@ -164,6 +164,31 @@ class DocumentArticlesTests(unittest.TestCase):
         get_client.assert_not_called()
 
 
+
+    @patch.object(storage, "get_client")
+    def test_html_article_can_use_source_locator_without_fake_pages(self, get_client):
+        client = Mock()
+        table = Mock()
+        response = Mock()
+        response.data = [{"id": 8}]
+        table.upsert.return_value.execute.return_value = response
+        client.table.return_value = table
+        get_client.return_value = client
+
+        result = storage.save_document_article(
+            "html-doc", "7 bis", "ARTÍCULO 7 bis.- Texto",
+            article_title=None, extraction_method="html_import",
+            extraction_status="pendiente", verification_status="sin_verificar",
+            source_locator="Artículo 7 bis", source_url="https://normas.gba.gob.ar/documentos/5B3DztjV.html"
+        )
+
+        self.assertEqual(result, response.data)
+        payload = table.upsert.call_args.args[0]
+        self.assertIsNone(payload["page_start"])
+        self.assertIsNone(payload["page_end"])
+        self.assertEqual(payload["source_locator"], "Artículo 7 bis")
+        self.assertEqual(payload["extraction_method"], "html_import")
+
 class SearchArticlesTests(unittest.TestCase):
     @patch.object(storage, "get_client")
     def test_search_articles_calls_rpc_with_bounded_limit(self, get_client):

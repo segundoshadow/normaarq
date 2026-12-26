@@ -1,6 +1,7 @@
 name: NormaArq checks
 
 on:
+  workflow_dispatch:
   push:
     branches: [main, redisenio-v1]
   pull_request:

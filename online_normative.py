@@ -122,14 +122,14 @@ def _query_variants(query: str) -> list[str]:
 
     # La puntuación y los guiones suelen alterar la indexación de citas normativas.
     plain = re.sub(r"[–—‐‑-]+", " ", raw)
-    plain = re.sub(r"[^\\w/]+", " ", plain, flags=re.UNICODE)
+    plain = re.sub(r"[^\w/]+", " ", plain, flags=re.UNICODE)
     plain = " ".join(plain.split())
     if plain and plain.casefold() not in {v.casefold() for v in variants}:
         variants.append(plain)
 
     # Para referencias del tipo 8912/77, probar también el número aislado
     # y el año completo: muchos portales no indexan el formato abreviado.
-    references = re.findall(r"(?<!\\d)(\\d{3,6})\\s*/\\s*(\\d{2,4})(?!\\d)", raw)
+    references = re.findall(r"(?<!\d)(\d{3,6})\s*/\s*(\d{2,4})(?!\d)", raw)
     for number, year in references:
         full_year = ("19" + year) if len(year) == 2 else year
         for candidate in (f"{number}/{year}", number, f"{number} {full_year}"):

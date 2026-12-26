@@ -128,3 +128,17 @@ def delete_document(document_id):
     client.table("documents").delete().eq("id", document_id).execute()
     if doc.get("storage_path"):
         client.storage.from_("normaarq-pdfs").remove([doc["storage_path"]])
+
+
+def search_pages(query, jurisdiction="Todas", limit=10):
+    """Busca páginas con texto completo en español dentro de PostgreSQL."""
+    query = (query or "").strip()
+    if len(query) < 2:
+        return []
+    response = get_client().rpc("search_document_pages", {
+        "search_query": query,
+        "filter_jurisdiction": jurisdiction,
+        "max_results": max(1, min(int(limit), 50)),
+    }).execute()
+    return response.data or []
+

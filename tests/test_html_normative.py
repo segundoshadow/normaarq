@@ -39,6 +39,19 @@ class OfficialHtmlDownloadTests(unittest.TestCase):
             download_official_html("https://example.com/norma.html", "Provincia de Buenos Aires", session)
         session.get.assert_not_called()
 
+    def test_download_recovers_misdeclared_utf8(self):
+        response = Mock()
+        response.is_redirect = response.is_permanent_redirect = False
+        response.headers = {"Content-Type": "text/html"}
+        response.encoding = "ISO-8859-1"
+        response.content = "<html><p>ARTÍCULO 1°.- Ordenamiento.</p><p>ARTÍCULO 2°.- Uso del suelo.</p></html>".encode("utf-8")
+        response.raise_for_status.return_value = None
+        session = Mock()
+        session.get.return_value = response
+        html, _ = download_official_html("https://normas.gba.gob.ar/documentos/5B3DztjV.html", "Provincia de Buenos Aires", session)
+        self.assertEqual([x["article_number"] for x in parse_article_units(html)], ["1", "2"])
+        self.assertIn("ARTÍCULO", html)
+
     def test_downloads_html_from_official_host(self):
         response = Mock()
         response.is_redirect = False

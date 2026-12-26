@@ -45,7 +45,13 @@ La URL debe ser la raíz del proyecto, sin rutas como `/rest/v1` ni `/storage/v1
 
 No pegar las credenciales en el chat, Issues, archivos del repositorio ni capturas. La clave secreta concede acceso elevado a la base y al almacenamiento. Si se expone, rotarla desde Supabase.
 
-## 4. Pruebas de aceptación
+## 4. Actualizar un proyecto Supabase ya configurado
+
+Si el proyecto ya tiene las tablas y documentos de una versión anterior, ejecutar una sola vez el archivo `supabase/migrations/002_full_text_search.sql` en SQL Editor. Esta migración crea un índice GIN de texto completo en español y la función RPC `search_document_pages`. No borra ni modifica el contenido de los documentos; PostgreSQL calcula el índice para las páginas existentes y lo mantiene al insertar nuevas páginas.
+
+En una instalación nueva, el esquema completo `supabase/schema.sql` ya incluye esta capacidad.
+
+## 5. Pruebas de aceptación
 
 La rama `redisenio-v1` fue probada manualmente en Streamlit con:
 - Inicio de sesión administrativo.
@@ -57,13 +63,13 @@ La rama `redisenio-v1` fue probada manualmente en Streamlit con:
 
 Estas pruebas validan el circuito básico de persistencia, no constituyen todavía una auditoría de seguridad ni un sistema de backup. Antes de incorporar un corpus normativo definitivo, implementar y probar una política de copias de seguridad y recuperación.
 
-## 5. Criterios de seguridad y alcance
+## 6. Criterios de seguridad y alcance
 
 - Los PDF se guardan en un bucket privado.
 - Las credenciales de backend permanecen exclusivamente en Streamlit Secrets.
 - No habilitar acceso público a las tablas ni al bucket.
 - Los estados de vigencia son datos declarados al catalogar; la aplicación todavía no reconstruye automáticamente la cadena de modificatorias ni certifica vigencia.
-- La búsqueda documental actual es textual; todavía no interpreta jurídicamente los documentos ni utiliza IA para fundamentar respuestas.
+- La búsqueda documental usa texto completo en español de PostgreSQL, ordena coincidencias y devuelve documento, página y fuente oficial catalogada. Todavía no interpreta jurídicamente los documentos ni utiliza IA para fundamentar respuestas.
 
 ## Fuentes oficiales
 

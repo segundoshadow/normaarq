@@ -282,7 +282,59 @@ elif section == "Biblioteca":
                 st.info("Todavía no hay documentos cargados.")
         except Exception as exc:
             st.error(f"No se pudo conectar con la biblioteca persistente: {type(exc).__name__}: {exc}")
-        st.caption("Los estados y períodos de vigencia son datos catalogados, no inferidos automáticamente. Registrá fecha y evidencia oficial de verificación; las relaciones entre normas se incorporarán en la siguiente etapa.")
+        st.markdown("### Relaciones entre normas")
+        try:
+            relation_docs, _ = list_documents()
+            if len(relation_docs) >= 2:
+                labels = {
+                    row["id"]: f'{row.get("norm_type") or "Documento"} {row.get("norm_number") or row["filename"]} · {row["jurisdiction"]}'
+                    for row in relation_docs
+                }
+                with st.form("relation_form", clear_on_submit=True):
+                    left, right = st.columns(2)
+                    with left:
+                        source_id = st.selectbox("Norma de origen", list(labels), format_func=lambda value: labels[value])
+                        relation_type = st.selectbox("Relación", [
+                            "modifica", "modificada_por", "deroga", "derogada_por",
+                            "reglamenta", "reglamentada_por", "texto_ordenado_de",
+                            "complementa", "relacionada"
+                        ])
+                    with right:
+                        target_options = [key for key in labels if key != source_id]
+                        target_id = st.selectbox("Norma relacionada", target_options, format_func=lambda value: labels[value])
+                        relation_date = st.date_input("Fecha de la relación (si se conoce)", value=None)
+                    evidence_url = st.text_input("URL oficial que acredita la relación")
+                    relation_notes = st.text_input("Observaciones")
+                    add_relation = st.form_submit_button("Registrar relación")
+                if add_relation:
+                    try:
+                        save_document_relation(source_id, target_id, relation_type, relation_date, evidence_url, relation_notes)
+                        st.success("Relación normativa registrada.")
+                        st.rerun()
+                    except Exception as exc:
+                        st.error(f"No se pudo registrar la relación: {type(exc).__name__}: {exc}")
+                relations = list_document_relations()
+                if relations:
+                    for relation in relations:
+                        left_label = labels.get(relation["document_id"], relation["document_id"])
+                        right_label = labels.get(relation["related_document_id"], relation["related_document_id"])
+                        with st.container(border=True):
+                            st.write(f"**{left_label}** → *{relation['relation_type']}* → **{right_label}**")
+                            if relation.get("relation_date"):
+                                st.caption(f"Fecha: {relation['relation_date']}")
+                            if relation.get("evidence_url"):
+                                st.markdown(f"[Abrir evidencia oficial]({relation['evidence_url']})")
+                            if relation.get("notes"):
+                                st.caption(relation["notes"])
+                            if st.button("Eliminar relación", key=f"del_relation_{relation['id']}"):
+                                delete_document_relation(relation["id"])
+                                st.rerun()
+            else:
+                st.info("Para relacionar normas necesitás incorporar al menos dos documentos.")
+        except Exception as exc:
+            st.error(f"No se pudieron cargar las relaciones normativas: {type(exc).__name__}: {exc}")
+        st.caption("Las relaciones se registran como datos documentales y requieren una fuente de respaldo; no se deducen automáticamente.")
+
 
 elif section == "Análisis de proyecto":
     page_header("DATOS DEL PROYECTO", "Análisis preliminar", "Registrá información parcelaria y del proyecto. Los resultados son descriptivos, no una verificación normativa.")

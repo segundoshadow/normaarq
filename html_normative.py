@@ -22,6 +22,37 @@ ARTICLE_RE = re.compile(
 )
 
 
+def validate_article_sequence(units, expected_last: int, required=()):
+    """Valida correlatividad, agregados y duplicados sin descartar artículos bis."""
+    numbers = [unit["article_number"].lower().strip() for unit in units]
+    previous = 0
+    seen = set()
+    bases = []
+    for number in numbers:
+        match = re.fullmatch(r"(\\d+)(?:\\s+(bis|ter|quater|quinquies|sexies))?", number)
+        if not match:
+            raise OfficialHtmlImportError(f"Encabezado no reconocido: {number!r}")
+        base = int(match.group(1))
+        suffix = match.group(2)
+        if number in seen or base < previous:
+            raise OfficialHtmlImportError(f"Artículo duplicado o fuera de orden: {number}")
+        if suffix:
+            if base != previous or str(base) not in seen:
+                raise OfficialHtmlImportError(f"Artículo agregado sin base previa: {number}")
+        else:
+            bases.append(base)
+            previous = base
+        seen.add(number)
+    missing = [n for n in range(1, expected_last + 1) if n not in bases]
+    unexpected = [n for n in bases if n < 1 or n > expected_last]
+    absent = [n for n in required if n not in seen]
+    if missing or unexpected or absent:
+        raise OfficialHtmlImportError(
+            f"Secuencia incompleta: faltan {missing}; inesperados {unexpected}; "
+            f"agregados requeridos ausentes {absent}. No se incorporó el texto."
+        )
+
+
 def _official_host(url: str, jurisdiction: str) -> bool:
     parsed = urlparse(url)
     host = (parsed.hostname or "").lower().rstrip(".")

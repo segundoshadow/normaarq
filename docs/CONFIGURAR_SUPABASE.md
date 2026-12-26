@@ -110,3 +110,14 @@ La migración `supabase/migrations/004_normative_versions.sql` crea dos estructu
 Para actualizar el proyecto existente, ejecutar una sola vez el archivo completo de migración 004 en Supabase → SQL Editor. Es aditiva y no modifica los documentos ya cargados. El historial se administra desde Biblioteca → Familias normativas e historial de versiones.
 
 Las fechas de vigencia, fechas de corte y estados de verificación son campos explícitos y requieren respaldo documental. La aplicación no calcula ni presume vigencia por el orden cronológico de los documentos. Una familia puede contener varias piezas normativas y no equivale por sí misma a una cadena jurídica completa.
+
+
+## 9. Directorio de fuentes oficiales
+
+La sección **Fuentes oficiales** de la aplicación organiza portales por jurisdicción y función: publicación oficial, sistema de información normativa, digesto y portales temáticos. El catálogo está centralizado en `source_registry.py` y registra alcance, enlace y limitaciones de uso.
+
+Criterio de uso:
+- En CABA, el Servicio de Información Normativa facilita la consulta, pero el GCBA aclara que su contenido no sustituye la publicación auténtica en el Boletín Oficial. El Digesto reúne un universo normativo delimitado y no todas las clases de actos.
+- En Provincia de Buenos Aires, SINDMA centraliza un universo amplio de normas y antecedentes, incluso municipales; el Boletín Oficial es la publicación oficial provincial. Para cada caso se deben revisar tipo de acto, publicación, órgano emisor y normativa local aplicable.
+
+Los portales son instrumentos de localización y contraste. La app no convierte automáticamente un registro del buscador en una norma vigente ni presume que el texto consolidado incluya todas las modificaciones posteriores.

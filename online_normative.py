@@ -51,7 +51,8 @@ def _is_official(url: str, allowed_domains: list[str]) -> bool:
 
 def _unwrap_ddg(url: str) -> str:
     parsed = urlparse(url)
-    host = (parsed.hostname or "").lower().rstrip(".")\n    if (host == "duckduckgo.com" or host.endswith(".duckduckgo.com")) and parsed.path.startswith("/l/"):
+    host = (parsed.hostname or "").lower().rstrip(".")
+    if (host == "duckduckgo.com" or host.endswith(".duckduckgo.com")) and parsed.path.startswith("/l/"):
         target = parse_qs(parsed.query).get("uddg", [""])[0]
         if target:
             return target
@@ -235,15 +236,27 @@ def search_official_sources(query: str, jurisdiction: str = "Todas", max_results
         if len(results) >= max_results:
             break
 
+    provider_failures = sum(
+        any(marker in detail.lower() for marker in ("error", "bloqueo", "verificación", "parseerror"))
+        for detail in diagnostics
+    )
+    search_failed = bool(diagnostics) and provider_failures == len(diagnostics)
     if not candidates:
-        errors.append(
-            "Los proveedores de búsqueda no devolvieron enlaces oficiales. "
-            "Esto no significa que la norma no exista; puede tratarse de indexación, bloqueo o conectividad."
-        )
+        if search_failed:
+            errors.append(
+                "La búsqueda no pudo completarse por fallas de los proveedores. "
+                "Esto no equivale a ausencia de resultados ni demuestra que la norma no exista."
+            )
+        else:
+            errors.append(
+                "No se encontraron coincidencias en los buscadores consultados. "
+                "Esto no demuestra que la norma no exista ni que no esté publicada."
+            )
     return {
         "results": results,
         "errors": errors,
         "diagnostics": diagnostics,
+        "search_failed": search_failed,
         "searched_at": datetime.now(timezone.utc).isoformat(),
         "domains": searched_domains,
     }

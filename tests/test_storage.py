@@ -76,5 +76,51 @@ class DocumentRelationsTests(unittest.TestCase):
         })
 
 
+class NormativeVersionTests(unittest.TestCase):
+    @patch.object(storage, "get_client")
+    def test_version_rejects_invalid_date_range_without_database_call(self, get_client):
+        from datetime import date
+        with self.assertRaises(ValueError):
+            storage.save_normative_version(
+                "family", "document", "original",
+                valid_from=date(2026, 2, 1), valid_to=date(2026, 1, 1)
+            )
+        get_client.assert_not_called()
+
+    @patch.object(storage, "get_client")
+    def test_version_insert_keeps_evidence_and_verification_status(self, get_client):
+        from datetime import date
+        client = Mock()
+        table = Mock()
+        response = Mock()
+        response.data = [{"id": 1}]
+        table.insert.return_value.execute.return_value = response
+        client.table.return_value = table
+        get_client.return_value = client
+
+        result = storage.save_normative_version(
+            "family", "document", "texto_ordenado",
+            version_label="Texto ordenado 2026",
+            as_of_date=date(2026, 1, 1),
+            verification_status="Pendiente de verificación",
+            evidence_url="https://oficial.gob.ar/texto"
+        )
+
+        self.assertEqual(result, response.data)
+        table.insert.assert_called_once_with({
+            "family_id": "family",
+            "source_document_id": "document",
+            "version_kind": "texto_ordenado",
+            "version_label": "Texto ordenado 2026",
+            "valid_from": None,
+            "valid_to": None,
+            "as_of_date": "2026-01-01",
+            "verification_status": "Pendiente de verificación",
+            "evidence_url": "https://oficial.gob.ar/texto",
+            "change_summary": None,
+            "notes": None,
+        })
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -161,10 +161,15 @@ elif section == "Consulta documental":
         if not query.strip():
             st.warning("Escribí una consulta para comenzar.")
         else:
-            results = find_pages(query, jurisdiction, limit)
-            if not results:
-                st.warning("No se encontraron coincidencias. Revisá los términos o incorporá los documentos correspondientes.")
-            else:
+            try:
+                results = find_pages(query, jurisdiction, limit)
+            except Exception as exc:
+                st.error(f"No se pudo ejecutar la búsqueda en Supabase: {type(exc).__name__}: {exc}")
+                st.info("Verificá que la migración 002_full_text_search.sql esté aplicada y que el backend conserve permisos para ejecutar search_document_pages.")
+                results = None
+            if results == []:
+                st.warning("No se encontraron coincidencias en los documentos indexados. Esto no demuestra que la disposición no exista: verificá sinónimos, abreviaturas y documentos pendientes de incorporar.")
+            elif results is not None:
                 st.success(f"{len(results)} páginas relevantes encontradas.")
                 export = [f"NormaArq | Consulta: {query}", f"Jurisdicción: {jurisdiction}", ""]
                 for item in results:
@@ -318,9 +323,9 @@ else:
     """)
     st.markdown("### Limitaciones actuales")
     st.markdown("""
-- La búsqueda es textual y no utiliza todavía un modelo de IA.
+- La búsqueda documental utiliza texto completo en español de PostgreSQL y ordena coincidencias por relevancia. No interpreta jurídicamente los documentos ni utiliza todavía un modelo de IA.
 - No hay OCR para documentos escaneados.
-- No existe verificación automática de vigencia ni integración con bases oficiales.
+- No existe verificación automática de vigencia ni reconstrucción de cadenas de modificatorias. La consulta en línea localiza fuentes oficiales, pero no certifica exhaustividad.
 - Los cálculos son aritméticos y no reemplazan el análisis de cada código.
 - El almacenamiento documental utiliza Supabase y un bucket privado; antes de usarlo como archivo profesional crítico deben implementarse y probarse copias de seguridad y recuperación.
     """)

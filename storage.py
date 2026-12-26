@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import hashlib
+import io
+import json
 import re
-from datetime import date
+import zipfile
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 import streamlit as st
@@ -180,3 +183,34 @@ def save_document_relation(document_id, related_document_id, relation_type,
 
 def delete_document_relation(relation_id):
     get_client().table("document_relations").delete().eq("id", relation_id).execute()
+
+
+def create_backup_archive():
+    """Exporta metadatos, páginas, relaciones y PDFs a un ZIP descargable."""
+    client = get_client()
+    documents = client.table("documents").select("*").order("created_at").execute().data or []
+    pages = client.table("document_pages").select("*").execute().data or []
+    relations = client.table("document_relations").select("*").execute().data or []
+    manifest = {
+        "application": "NormaArq",
+        "format_version": 1,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "documents": len(documents),
+        "pages": len(pages),
+        "relations": len(relations),
+        "note": "Respaldo lógico. No contiene credenciales ni configuración de Supabase.",
+    }
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2, default=str))
+        archive.writestr("documents.json", json.dumps(documents, ensure_ascii=False, indent=2, default=str))
+        archive.writestr("document_pages.json", json.dumps(pages, ensure_ascii=False, indent=2, default=str))
+        archive.writestr("document_relations.json", json.dumps(relations, ensure_ascii=False, indent=2, default=str))
+        for document in documents:
+            path = document.get("storage_path")
+            if not path:
+                continue
+            pdf = client.storage.from_("normaarq-pdfs").download(path)
+            archive.writestr("pdfs/" + path, pdf)
+    buffer.seek(0)
+    return buffer.getvalue(), manifest

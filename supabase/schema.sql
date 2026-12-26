@@ -10,9 +10,17 @@ create table if not exists public.documents (
   municipality text,
   norm_type text not null,
   norm_number text,
+  norm_year integer check (norm_year is null or norm_year between 1800 and 2200),
+  issuing_authority text,
+  publication_reference text,
   sanction_date date,
   publication_date date,
   consolidated_at date,
+  effective_from date,
+  effective_to date,
+  status_verified_at date,
+  status_evidence_url text,
+  source_checked_at date,
   status text not null default 'Sin verificar'
     check (status in ('Sin verificar','Vigente','Modificada','Derogada','Texto ordenado')),
   official_source_url text,
@@ -35,6 +43,27 @@ create table if not exists public.document_pages (
 create index if not exists document_pages_document_id_idx on public.document_pages(document_id);
 create index if not exists documents_jurisdiction_idx on public.documents(jurisdiction);
 create index if not exists documents_status_idx on public.documents(status);
+create index if not exists documents_norm_identity_idx
+  on public.documents (jurisdiction, municipality, norm_type, norm_number, norm_year);
+create index if not exists documents_effective_dates_idx
+  on public.documents (effective_from, effective_to);
+create table if not exists public.document_relations (
+  id bigint generated always as identity primary key,
+  document_id uuid not null references public.documents(id) on delete cascade,
+  related_document_id uuid not null references public.documents(id) on delete cascade,
+  relation_type text not null check (relation_type in
+    ('modifica','modificada_por','deroga','derogada_por','reglamenta','reglamentada_por','texto_ordenado_de','complementa','relacionada')),
+  relation_date date, evidence_url text, notes text,
+  created_at timestamptz not null default now(),
+  check (document_id <> related_document_id),
+  unique (document_id, related_document_id, relation_type)
+);
+create index if not exists document_relations_document_idx on public.document_relations(document_id);
+create index if not exists document_relations_related_idx on public.document_relations(related_document_id);
+alter table public.document_relations enable row level security;
+revoke all on public.document_relations from anon, authenticated;
+grant select, insert, update, delete on public.document_relations to service_role;
+grant usage, select on sequence public.document_relations_id_seq to service_role;
 
 -- No se habilita acceso público a los documentos ni a sus páginas.
 alter table public.documents enable row level security;

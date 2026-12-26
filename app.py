@@ -114,7 +114,10 @@ if section == "Inicio":
     with cards[2]:
         st.markdown('<div class="section-card"><h3>⌂ &nbsp; Análisis de proyecto</h3><p>Organizá datos parcelarios, superficies y observaciones para una revisión preliminar.</p></div>', unsafe_allow_html=True)
     st.markdown(" ")
-    st.info("La biblioteca todavía no incluye un corpus normativo precargado. Los documentos deben incorporarse y verificarse contra sus fuentes oficiales.")
+    if docs_n:
+        st.info(f"Corpus inicial disponible: {docs_n} documentos y {pages_n} páginas indexadas. La biblioteca incluye fuentes PDF y HTML; los textos y su vigencia deben contrastarse con las publicaciones oficiales antes de utilizarlos profesionalmente.")
+    else:
+        st.info("La biblioteca todavía no tiene documentos incorporados. El administrador puede cargar fuentes PDF y HTML desde Biblioteca.")
     st.info("La biblioteca persistente utiliza Supabase: los PDF se guardan en un bucket privado y sus datos y páginas se almacenan en PostgreSQL.")
 
 elif section == "Fuentes oficiales":
@@ -173,7 +176,7 @@ elif section == "Consulta normativa en línea":
     st.caption("Primera versión: recupera resultados y texto fuente; todavía no genera una interpretación jurídica con IA ni reconstruye automáticamente toda la cadena de modificatorias.")
 
 elif section == "Consulta documental":
-    page_header("BÚSQUEDA DOCUMENTAL", "Consulta normativa", "Encontrá disposiciones y fragmentos en los PDF incorporados a la biblioteca.")
+    page_header("BÚSQUEDA DOCUMENTAL", "Consulta normativa", "Encontrá disposiciones y fragmentos en los documentos PDF y HTML incorporados a la biblioteca.")
     a, b = st.columns([1, 2])
     with a:
         jurisdiction = st.selectbox("Jurisdicción", ["Todas", "CABA", "Provincia de Buenos Aires", "Otra"])
@@ -223,7 +226,7 @@ elif section == "Consulta documental":
                             st.warning("Este documento no tiene una URL de fuente oficial catalogada.")
                     export.extend([citation, "Archivo: " + item["filename"], excerpt, ""])
                 st.download_button("Exportar resultados (.txt)", "\n".join(export), "consulta_normaarq.txt")
-    st.caption("La búsqueda utiliza el índice de texto completo en español de PostgreSQL. Los resultados conservan documento, página y fuente catalogada; no interpreta jurídicamente el texto ni confirma vigencia.")
+    st.caption("La búsqueda combina texto completo en español y coincidencia directa de número de artículo (por ejemplo, 52 bis). Los resultados conservan documento, ubicación y fuente catalogada; no interpreta jurídicamente el texto ni confirma vigencia.")
 
 elif section == "Biblioteca":
     if not st.session_state.get("admin_authenticated"):

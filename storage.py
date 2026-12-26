@@ -205,19 +205,38 @@ def delete_document_relation(relation_id):
     get_client().table("document_relations").delete().eq("id", relation_id).execute()
 
 
+def _backup_rows(client, table, order_column, batch_size=500):
+    """Lee todas las filas sin truncar silenciosamente el respaldo."""
+    rows = []
+    offset = 0
+    while True:
+        batch = (client.table(table).select("*").order(order_column)
+                 .range(offset, offset + batch_size - 1).execute().data or [])
+        rows.extend(batch)
+        if len(batch) < batch_size:
+            return rows
+        offset += len(batch)
+
+
 def create_backup_archive():
     """Exporta metadatos, páginas, relaciones y PDFs a un ZIP descargable."""
     client = get_client()
-    documents = client.table("documents").select("*").order("created_at").execute().data or []
-    pages = client.table("document_pages").select("*").execute().data or []
-    relations = client.table("document_relations").select("*").execute().data or []
+    documents = _backup_rows(client, "documents", "id")
+    pages = _backup_rows(client, "document_pages", "id")
+    relations = _backup_rows(client, "document_relations", "id")
+    articles = _backup_rows(client, "document_articles", "id")
+    families = _backup_rows(client, "normative_families", "id")
+    versions = _backup_rows(client, "normative_versions", "id")
     manifest = {
         "application": "NormaArq",
-        "format_version": 1,
+        "format_version": 2,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "documents": len(documents),
         "pages": len(pages),
         "relations": len(relations),
+        "articles": len(articles),
+        "families": len(families),
+        "versions": len(versions),
         "note": "Respaldo lógico. No contiene credenciales ni configuración de Supabase.",
     }
     buffer = io.BytesIO()
@@ -226,6 +245,9 @@ def create_backup_archive():
         archive.writestr("documents.json", json.dumps(documents, ensure_ascii=False, indent=2, default=str))
         archive.writestr("document_pages.json", json.dumps(pages, ensure_ascii=False, indent=2, default=str))
         archive.writestr("document_relations.json", json.dumps(relations, ensure_ascii=False, indent=2, default=str))
+        archive.writestr("document_articles.json", json.dumps(articles, ensure_ascii=False, indent=2, default=str))
+        archive.writestr("normative_families.json", json.dumps(families, ensure_ascii=False, indent=2, default=str))
+        archive.writestr("normative_versions.json", json.dumps(versions, ensure_ascii=False, indent=2, default=str))
         for document in documents:
             path = document.get("storage_path")
             if not path:

@@ -4,6 +4,42 @@ from unittest.mock import Mock, patch
 import storage
 
 
+class BackupTests(unittest.TestCase):
+    @patch.object(storage, "get_client")
+    def test_backup_includes_articles_and_version_metadata(self, get_client):
+        import io
+        import json
+        import zipfile
+        client = Mock()
+        get_client.return_value = client
+        data = {"document_articles": [{"id": 1, "article_number": "52 bis"}],
+                "normative_families": [{"id": "family"}],
+                "normative_versions": [{"id": 2}]}
+        def table(name):
+            q = Mock()
+            q.select.return_value.order.return_value.range.return_value.execute.return_value.data = data.get(name, [])
+            return q
+        client.table.side_effect = table
+        raw, manifest = storage.create_backup_archive()
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            self.assertEqual(json.loads(z.read("document_articles.json"))[0]["article_number"], "52 bis")
+            self.assertEqual(len(json.loads(z.read("normative_versions.json"))), 1)
+        self.assertEqual(manifest["articles"], 1)
+        self.assertEqual(manifest["format_version"], 2)
+
+    def test_backup_paginates_without_losing_rows(self):
+        client = Mock()
+        q = client.table.return_value.select.return_value.order.return_value
+        q.range.return_value.execute.return_value.data = [{"id": 1}, {"id": 2}]
+        q.range.side_effect = [q.range.return_value, q.range.return_value]
+        # Usar respuestas distintas por rango.
+        first = Mock(); first.execute.return_value.data = [{"id": 1}, {"id": 2}]
+        last = Mock(); last.execute.return_value.data = [{"id": 3}]
+        q.range.side_effect = [first, last]
+        self.assertEqual([r["id"] for r in storage._backup_rows(client, "document_articles", "id", 2)], [1, 2, 3])
+        self.assertEqual(q.range.call_args_list[1].args, (2, 3))
+
+
 class SearchPagesTests(unittest.TestCase):
     @patch.object(storage, "get_client")
     def test_search_calls_postgres_rpc_with_bounded_limit(self, get_client):

@@ -1,23 +1,56 @@
-# NormaArq — despliegue web gratuito
+# NormaArq
 
-## Publicar en Streamlit Community Cloud
+Aplicación web de apoyo para consultar y organizar normativa urbanística y edilicia. La primera cobertura documental es CABA y Provincia de Buenos Aires.
 
-1. Crear una cuenta gratuita en GitHub: https://github.com
-2. Crear un repositorio nuevo, preferentemente público, llamado `normaarq`.
-3. Subir al repositorio `app.py`, `requirements.txt` y la carpeta `.streamlit`.
-4. Entrar en https://share.streamlit.io e iniciar sesión con GitHub.
-5. Autorizar Streamlit para acceder al repositorio.
-6. Elegir **Create app** y seleccionar el repositorio `normaarq`, rama `main` y archivo `app.py`.
-7. Pulsar **Deploy**.
+## Uso de la aplicación
 
-La dirección se asigna al publicar, por ejemplo `https://usuario-normaarq.streamlit.app`.
+La pantalla de inicio permite acceder a:
 
-## Archivos
-- `app.py`: aplicación.
-- `requirements.txt`: dependencias.
-- `.streamlit/config.toml`: configuración visual.
+- **Consulta documental:** búsqueda por conceptos en páginas indexadas y por identificador en artículos registrados.
+- **Consulta normativa en línea:** localización de documentos y páginas en portales oficiales.
+- **Fuentes oficiales:** directorio de organismos y repositorios públicos.
+- **Análisis de proyecto:** cálculos aritméticos preliminares sobre superficies y parcela.
 
-## Importante
-Esta versión es un prototipo. El almacenamiento local del servidor gratuito puede ser efímero: no usarlo como archivo maestro ni cargar documentación confidencial. Guardar siempre los PDF originales en un lugar propio. Para una versión profesional habrá que conectar almacenamiento persistente y autenticación.
+La sección **Biblioteca** es de administración y requiere contraseña. No debe compartirse el acceso administrativo con usuarios de prueba.
 
-La búsqueda actual es textual y no ofrece interpretación jurídica ni cálculo normativo automático.
+## Despliegue
+
+La aplicación está preparada para Streamlit Community Cloud. Configurar el despliegue desde el repositorio y la rama que se quiera publicar, utilizando `app.py` como archivo principal.
+
+En Streamlit → Settings → Secrets, configurar:
+
+```toml
+[supabase]
+url = "https://TU-PROYECTO.supabase.co"
+secret_key = "TU_CLAVE_SECRETA_DE_BACKEND"
+
+[security]
+admin_password = "UNA_CONTRASEÑA_LARGA_Y_UNICA"
+```
+
+No guardar credenciales en el repositorio ni compartirlas con usuarios de prueba. La clave de backend de Supabase tiene privilegios elevados y debe permanecer exclusivamente en Secrets.
+
+## Base de datos
+
+- Para una instalación nueva, ejecutar `supabase/schema.sql`.
+- Para una instalación existente, aplicar las migraciones en orden: `002` a `007`.
+- La migración 007 habilita coincidencia exacta por número de artículo, incluidos sufijos como «bis».
+- Los documentos, páginas, artículos, relaciones y versiones se almacenan en Supabase; los PDF originales se guardan en un bucket privado.
+
+## Alcance y límites
+
+NormaArq facilita la localización y trazabilidad documental. No determina automáticamente la norma aplicable, no certifica vigencia, no reconstruye por sí sola toda la cadena de modificatorias y no emite dictámenes jurídicos.
+
+Los artículos extraídos automáticamente deben contrastarse con su fuente oficial. El análisis de proyecto es aritmético: no calcula FOS/FOT normativos, edificabilidad ni factibilidad urbanística. No hay OCR para PDF escaneados.
+
+Antes de utilizar el sistema como archivo profesional crítico, probar periódicamente la generación y restauración de respaldos, revisar permisos y mantener copias externas de los documentos originales.
+
+## Desarrollo y pruebas
+
+Las pruebas unitarias están en `tests/` y se ejecutan con:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+La rama de trabajo actual es `redisenio-v1`. Mantener los cambios en esa rama hasta completar la validación del MVP; no integrar a `main` sin una decisión expresa.

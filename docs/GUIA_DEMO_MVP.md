@@ -8,7 +8,7 @@ Validar con un/a arquitecto/a si NormaArq resuelve una necesidad real de consult
 
 1. **Inicio (1 min).** Mostrar el tamaño del corpus disponible y explicar que la primera cobertura es CABA y Provincia de Buenos Aires.
 2. **Consulta documental (3 min).** Buscar un concepto concreto, por ejemplo «iluminación y ventilación». Abrir un resultado y revisar si el fragmento, documento y ubicación permiten volver a la fuente.
-3. **Consulta por artículo (2 min).** Elegir «Artículos registrados» y probar «52 bis» para el Decreto-Ley 8912/77. La coincidencia exacta requiere aplicar la migración Supabase 007 antes de la demostración.
+3. **Consulta por artículo (2 min).** Elegir «Artículos registrados» y probar «52 bis» para el Decreto-Ley 8912/77. La coincidencia exacta está habilitada por la migración Supabase 007.
 4. **Consulta normativa en línea (2 min).** Buscar una norma o requisito y mostrar el enlace, el fragmento recuperado y la advertencia de que la búsqueda no acredita vigencia.
 5. **Biblioteca (2 min).** Mostrar procedencia, estados de revisión, relaciones entre normas, versiones y la posibilidad de respaldo. La administración requiere contraseña.
 6. **Análisis preliminar (2 min).** Cargar una parcela y superficies para obtener relaciones aritméticas. Aclarar que no calcula FOS/FOT normativos ni verifica edificabilidad.
@@ -39,8 +39,8 @@ Anotar si el profesional puede completar la consulta sin ayuda, cuánto tarda, s
 ## Preparación técnica antes de la demo
 
 - Confirmar que Streamlit y Supabase estén conectados.
-- Aplicar en Supabase las migraciones 002 a 007 en orden (si la 007 aún no fue aplicada).
-- Probar una búsqueda por concepto y otra por número de artículo.
+- Confirmar que la aplicación desplegada esté conectada al proyecto Supabase actualizado.
+- Probar una búsqueda por concepto y otra por número de artículo (por ejemplo, «52 bis»).
 - Confirmar que los enlaces oficiales abran correctamente.
 - No mostrar ni compartir credenciales administrativas.
 - Tener a mano una copia local del corpus y un respaldo reciente.

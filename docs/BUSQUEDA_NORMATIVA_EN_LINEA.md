@@ -8,7 +8,7 @@ Dominios iniciales:
 - CABA: `buenosaires.gob.ar`, `boletinoficial.buenosaires.gob.ar`, `static.buenosaires.gob.ar`.
 - Provincia de Buenos Aires: `normas.gba.gob.ar`, `boletinoficial.gba.gob.ar`, `gba.gob.ar`.
 
-La localización utiliza dos proveedores públicos en secuencia: Bing RSS y DuckDuckGo HTML. No requiere clave de API. Cada proveedor registra su resultado o el tipo de fallo detectado; la interfaz muestra este diagnóstico cuando no encuentra enlaces. Un resultado vacío no se presenta como prueba de inexistencia de una norma. Los dominios permitidos se validan antes de recuperar y mostrar el contenido, y también se vuelve a validar el dominio después de cualquier redirección.
+La localización utiliza dos proveedores públicos en secuencia: Bing RSS y DuckDuckGo HTML. No requiere clave de API. Cada proveedor registra su resultado o el tipo de fallo detectado; la interfaz muestra este diagnóstico cuando no encuentra enlaces y distingue un fallo técnico general de una búsqueda completada sin coincidencias. Un resultado vacío no se presenta como prueba de inexistencia de una norma. Los dominios permitidos se validan antes de recuperar y mostrar el contenido, y también se vuelve a validar el dominio después de cualquier redirección.
 
 ## Qué NO hace todavía
 
@@ -31,4 +31,8 @@ La interfaz advierte que el contenido recuperado es evidencia documental y no ce
 3. Integrar un modelo de IA para redactar respuestas únicamente a partir de fragmentos recuperados, con citas y referencias verificables.
 4. Guardar consultas, fuentes, fechas y versiones en Supabase para trazabilidad e historial.
 5. Añadir cobertura por municipio, comenzando por los partidos que se prioricen.
-6. Implementar pruebas automáticas de conectividad, extracción de PDF y detección de cambios en las páginas oficiales.
+6. Ampliar las pruebas automáticas con conectividad controlada, extracción de PDF y detección de cambios en las páginas oficiales.
+
+## Pruebas automatizadas
+
+El repositorio incluye pruebas unitarias para validación de dominios, redirecciones de DuckDuckGo, parseo de Bing RSS y DuckDuckGo HTML, y clasificación entre fallo del proveedor y ausencia de coincidencias. GitHub Actions compila los módulos y ejecuta la suite en cada push a las ramas principales de trabajo y en los pull requests.

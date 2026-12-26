@@ -289,7 +289,7 @@ elif section == "Biblioteca":
                     except Exception as exc:
                         st.error(f"No se pudo incorporar {file.name}: {type(exc).__name__}: {exc}")
         st.markdown("### Importación desde URL oficial")
-        st.caption("Descarga únicamente desde dominios HTTPS oficiales de la jurisdicción elegida. Se comprueba cada redirección, el tipo de archivo, su firma PDF y un máximo de 45 MB. Los textos descargados quedan sin verificar.")
+        st.caption("Descarga únicamente desde dominios HTTPS oficiales de la jurisdicción elegida. Se comprueba cada redirección, el tipo de archivo, su firma PDF y un máximo de 49 MiB por archivo (el bucket admite 50 MiB). Los textos descargados quedan sin verificar.")
         with st.expander("Incorporar PDF desde un portal oficial", expanded=False):
             with st.form("official_pdf_import_form", clear_on_submit=True):
                 official_url = st.text_input("URL directa del PDF oficial", placeholder="https://...")

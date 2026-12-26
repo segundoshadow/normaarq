@@ -5,11 +5,13 @@ from pypdf import PdfReader
 from online_normative import search_official_sources
 from source_registry import OFFICIAL_SOURCES, CATALOG_CHECKED_AT
 from official_import import download_official_pdf, split_pdf_into_parts, OfficialDownloadError
+from html_normative import download_official_html, parse_article_units, OfficialHtmlImportError
 from storage import (search_pages, metrics, list_documents, save_document, delete_document,
                      list_document_relations, save_document_relation, delete_document_relation,
                      create_backup_archive, list_normative_families, save_normative_family,
                      list_normative_versions, save_normative_version, delete_normative_version,
-                     list_document_articles, save_document_article, delete_document_article, search_articles)
+                     list_document_articles, save_document_article, delete_document_article, search_articles,
+                     save_html_source_document)
 
 st.set_page_config(page_title="NormaArq | Plataforma normativa", page_icon="⌂", layout="wide", initial_sidebar_state="expanded")
 
@@ -200,7 +202,8 @@ elif section == "Consulta documental":
                     doc_label = item.get("norm_number") or item["filename"]
                     excerpt = (item.get("content") or "").strip()[:4000]
                     if search_scope == "Artículos registrados":
-                        citation = f"{item.get('norm_type') or 'Norma'} {doc_label} · Art. {item['article_number']} · {item['jurisdiction']} · PDF págs. {item['page_start']}–{item['page_end']}"
+                        locator = (f"PDF págs. {item['page_start']}–{item['page_end']}" if item.get("page_start") else (item.get("source_locator") or "Ubicador no disponible"))
+                        citation = f"{item.get('norm_type') or 'Norma'} {doc_label} · Art. {item['article_number']} · {item['jurisdiction']} · {locator}"
                     else:
                         citation = f"{item['norm_type']} {doc_label} · {item['jurisdiction']} · página {item['page_number']}"
                     with st.expander(citation, expanded=True):
@@ -213,8 +216,9 @@ elif section == "Consulta documental":
                         st.text(excerpt or "(Sin texto extraíble)")
                         if search_scope == "Artículos registrados":
                             st.warning("La cita identifica un artículo registrado; revisá su estado de verificación antes de usarlo como fundamento.")
-                        if item.get("official_source_url"):
-                            st.markdown("**Fuente oficial catalogada:** [" + (item.get("official_source_name") or item["official_source_url"]) + "](" + item["official_source_url"] + ")")
+                        source_url = item.get("source_url") or item.get("official_source_url")
+                        if source_url:
+                            st.markdown("**Fuente oficial:** [" + (item.get("official_source_name") or source_url) + "](" + source_url + ")")
                         else:
                             st.warning("Este documento no tiene una URL de fuente oficial catalogada.")
                     export.extend([citation, "Archivo: " + item["filename"], excerpt, ""])
@@ -367,6 +371,52 @@ elif section == "Biblioteca":
                     st.error(f"No se pudo incorporar el PDF oficial: {exc}")
                 except Exception as exc:
                     st.error(f"Falló la importación: {type(exc).__name__}: {exc}")
+
+        st.markdown("### Importación de texto normativo HTML")
+        st.caption("Para textos oficiales publicados como HTML, NormaArq registra artículos y ubicadores textuales. No asigna páginas ficticias ni los marca como verificados.")
+        with st.expander("Incorporar texto HTML desde SINDMA u otro portal oficial", expanded=False):
+            with st.form("official_html_import_form", clear_on_submit=True):
+                html_url = st.text_input("URL del texto HTML oficial", value="https://normas.gba.gob.ar/documentos/5B3DztjV.html")
+                html_filename = st.text_input("Nombre para la biblioteca", value="Decreto-Ley_8912-77_texto_ordenado.html")
+                html_jurisdiction = st.selectbox("Jurisdicción del HTML", ["Provincia de Buenos Aires", "CABA"], key="html_jurisdiction")
+                html_norm_type = st.selectbox("Tipo de norma HTML", ["Decreto-Ley", "Ley", "Código", "Decreto", "Ordenanza", "Otro"], key="html_norm_type")
+                html_norm_number = st.text_input("Identificación normativa", value="Decreto-Ley 8912/77")
+                html_source_name = st.text_input("Portal / organismo", value="SINDMA · Sistema de Información Normativa")
+                html_notes = st.text_area("Notas de procedencia", value="Texto ordenado por Decreto 3389/87 con las modificaciones identificadas en el registro SINDMA. Contrastar modificatorias y publicaciones oficiales.")
+                html_submit = st.form_submit_button("Descargar, extraer artículos e incorporar")
+            if html_submit:
+                try:
+                    with st.spinner("Descargando y estructurando el texto oficial..."):
+                        html_text, final_html_url = download_official_html(html_url.strip(), html_jurisdiction)
+                        units = parse_article_units(html_text)
+                        if not units:
+                            raise OfficialHtmlImportError("No se detectaron encabezados de artículos. No se incorporó el texto.")
+                        saved, source_id, message = save_html_source_document(
+                            html_filename, html_jurisdiction, html_norm_type,
+                            html_norm_number, final_html_url, html_source_name,
+                            html_notes, html_text
+                        )
+                        if not saved:
+                            st.info(message)
+                        else:
+                            saved_articles = 0
+                            for unit in units:
+                                save_document_article(
+                                    source_id, unit["article_number"], unit["content"],
+                                    None, None, unit.get("article_title"),
+                                    "html_import", "pendiente", "sin_verificar",
+                                    "Extracción automática desde HTML oficial; requiere contraste.",
+                                    unit["source_locator"], final_html_url
+                                )
+                                saved_articles += 1
+                            st.success(
+                                f"Fuente HTML incorporada: {message}. Se registraron {saved_articles} artículos; "
+                                "sin paginación artificial y pendientes de revisión y verificación."
+                            )
+                except (OfficialHtmlImportError, ValueError) as exc:
+                    st.error(f"No se pudo incorporar el HTML oficial: {exc}")
+                except Exception as exc:
+                    st.error(f"Falló la importación HTML: {type(exc).__name__}: {exc}")
 
         st.markdown("### Documentos incorporados")
         try:

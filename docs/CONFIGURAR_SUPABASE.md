@@ -94,3 +94,8 @@ Estas pruebas validan el circuito básico de persistencia, no constituyen todav�
 ## Relaciones entre normas
 
 En la Biblioteca normativa, la sección **Relaciones entre normas** permite vincular dos documentos y clasificar el vínculo (modifica, deroga, reglamenta, texto ordenado, complementa o relacionada). Se puede guardar fecha, URL de evidencia y observaciones. Las relaciones no se infieren: deben respaldarse con una fuente documental. La eliminación de una relación no elimina ninguno de los documentos vinculados.
+
+
+## Respaldo descargable de la biblioteca
+
+La sección Biblioteca normativa incluye **Preparar respaldo completo**. El ZIP contiene `manifest.json`, `documents.json`, `document_pages.json`, `document_relations.json` y los PDFs originales en `pdfs/`. No incluye secretos ni credenciales. Descargá y conservá el archivo en un lugar externo y seguro. El respaldo es una exportación lógica para conservación y migración; no reemplaza un backup físico de PostgreSQL ni una prueba de restauración. Antes de uso productivo, mantener además copias independientes y verificar periódicamente que los ZIP puedan abrirse.

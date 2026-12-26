@@ -163,5 +163,31 @@ class DocumentArticlesTests(unittest.TestCase):
         get_client.assert_not_called()
 
 
+class SearchArticlesTests(unittest.TestCase):
+    @patch.object(storage, "get_client")
+    def test_search_articles_calls_rpc_with_bounded_limit(self, get_client):
+        response = Mock()
+        response.data = [{"article_number": "7.2", "page_start": 14}]
+        rpc = Mock()
+        rpc.return_value.execute.return_value = response
+        client = Mock()
+        client.rpc = rpc
+        get_client.return_value = client
+
+        result = storage.search_articles("altura mínima", "CABA", 100)
+
+        self.assertEqual(result, response.data)
+        rpc.assert_called_once_with("search_document_articles", {
+            "search_query": "altura mínima",
+            "filter_jurisdiction": "CABA",
+            "max_results": 50,
+        })
+
+    @patch.object(storage, "get_client")
+    def test_search_articles_short_query_skips_database(self, get_client):
+        self.assertEqual(storage.search_articles(" ", "Todas", 10), [])
+        get_client.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

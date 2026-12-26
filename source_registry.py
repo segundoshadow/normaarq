@@ -18,6 +18,7 @@ OFFICIAL_DOMAINS = {
         "normas.gba.gob.ar",
         "boletinoficial.gba.gob.ar",
         "gba.gob.ar",
+        "sibom.slyt.gba.gob.ar",
     ],
 }
 
@@ -59,6 +60,15 @@ OFFICIAL_SOURCES = [
         "priority": "tematica",
     },
     {
+        "jurisdiction": "CABA",
+        "name": "Reglamentos Técnicos del Código de Edificación",
+        "role": "Portal temático de reglamentación técnica",
+        "url": "https://buenosaires.gob.ar/jefatura-de-gabinete/gestion-y-desarrollo-urbano/reglamentos-tecnicos-del-codigo-de-edificacion",
+        "scope": "Compilaciones de reglamentos técnicos vigentes y no vigentes, resoluciones y anexos.",
+        "caveat": "El GCBA indica que la reglamentación aplicable depende de la fecha de caratulación del expediente. Conservar la compilación correspondiente y los actos modificatorios publicados en el Boletín Oficial.",
+        "priority": "tematica",
+    },
+    {
         "jurisdiction": "Provincia de Buenos Aires",
         "name": "Boletín Oficial de la Provincia",
         "role": "Publicación oficial",
@@ -75,6 +85,15 @@ OFFICIAL_SOURCES = [
         "scope": "Normativa provincial y documentación de distintos poderes y organismos; incluye ordenanzas y decretos municipales, y textos originales y modificatorios según la información institucional.",
         "caveat": "Usarlo para localizar documentos, relaciones y textos actualizados; contrastar la publicación y los antecedentes en el Boletín Oficial u órgano emisor cuando corresponda.",
         "priority": "consulta",
+    },
+    {
+        "jurisdiction": "Provincia de Buenos Aires",
+        "name": "SIBOM · Sistema de Boletines Oficiales Municipales",
+        "role": "Publicación y consulta municipal",
+        "url": "https://sibom.slyt.gba.gob.ar/cities",
+        "scope": "Portal provincial que organiza boletines oficiales municipales y permite localizar publicaciones por municipio.",
+        "caveat": "Verificar municipio, edición, fecha y documento completo. No todos los actos urbanísticos municipales ni sus anexos necesariamente aparecen en una búsqueda simple; contrastar con el órgano emisor y SINDMA cuando corresponda.",
+        "priority": "municipal",
     },
     {
         "jurisdiction": "Provincia de Buenos Aires",

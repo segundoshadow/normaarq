@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urljoin
 
 import requests
 from bs4 import BeautifulSoup
@@ -15,9 +15,9 @@ class OfficialHtmlImportError(ValueError):
 
 
 ARTICLE_RE = re.compile(
-    r"^\\s*ART[ÍI]CULO\\s+"
-    r"(?P<number>\\d+(?:\\s*(?:bis|ter|quater|quinquies|sexies))?)"
-    r"\\s*(?:[°ºo])?\\s*[.\\-–:]*\\s*(?P<title>.*)$",
+    r"^\s*ART[ÍI]CULO\s+"
+    r"(?P<number>\d+(?:\s*(?:bis|ter|quater|quinquies|sexies))?)"
+    r"\s*(?:[°ºo])?\s*[.\-–:]*\s*(?P<title>.*)$",
     re.IGNORECASE,
 )
 
@@ -45,7 +45,6 @@ def download_official_html(url: str, jurisdiction: str, session=None,
             location = response.headers.get("Location")
             if not location:
                 raise OfficialHtmlImportError("La redirección oficial no informó un destino.")
-            from urllib.parse import urljoin
             current = urljoin(current, location)
             continue
         response.raise_for_status()
@@ -64,8 +63,8 @@ def parse_article_units(html: str):
     soup = BeautifulSoup(html, "html.parser")
     for node in soup(["script", "style", "noscript", "svg"]):
         node.decompose()
-    text = soup.get_text("\\n")
-    lines = [re.sub(r"\\s+", " ", line).strip() for line in text.splitlines()]
+    text = soup.get_text("\n")
+    lines = [re.sub(r"\s+", " ", line).strip() for line in text.splitlines()]
     lines = [line for line in lines if line]
     starts = []
     for index, line in enumerate(lines):
@@ -79,8 +78,7 @@ def parse_article_units(html: str):
         body_lines = lines[start:end]
         if not body_lines:
             continue
-        # Conserva el encabezado íntegro y el contenido textual extraído.
-        content = "\\n".join(body_lines).strip()
+        content = "\n".join(body_lines).strip()
         articles.append({
             "article_number": number,
             "article_title": title or None,

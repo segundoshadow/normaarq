@@ -1,13 +1,16 @@
 """Descarga controlada de PDF desde dominios normativos oficiales.""" 
 from urllib.parse import urljoin, urlparse
 
+import io
 import requests
+from pypdf import PdfReader, PdfWriter
 
 from source_registry import OFFICIAL_DOMAINS
 
 
-# El bucket privado admite 50 MiB por objeto; dejamos 1 MiB de margen.
-MAX_PDF_BYTES = 49 * 1024 * 1024
+# Supabase Free limita cada objeto a 50 MB; los PDFs se guardan en partes.
+MAX_PDF_BYTES = 250 * 1024 * 1024
+MAX_PDF_PART_BYTES = 40 * 1024 * 1024
 REDIRECT_STATUSES = {301, 302, 303, 307, 308}
 
 
@@ -69,7 +72,7 @@ def download_official_pdf(url, jurisdiction, *, session=None, max_bytes=MAX_PDF_
                 continue
             total += len(chunk)
             if total > min(int(max_bytes), MAX_PDF_BYTES):
-                raise OfficialDownloadError("El PDF supera el límite de importación de 49 MiB (el almacenamiento admite 50 MiB por archivo).")
+                raise OfficialDownloadError("El PDF supera el límite de descarga de 250 MiB.")
             chunks.append(chunk)
         payload = b"".join(chunks)
         if not payload.startswith(b"%PDF-"):
@@ -80,3 +83,41 @@ def download_official_pdf(url, jurisdiction, *, session=None, max_bytes=MAX_PDF_
     finally:
         if response is not None:
             response.close()
+
+
+def split_pdf_into_parts(pdf_bytes, max_part_bytes=MAX_PDF_PART_BYTES):
+    """Divide un PDF en partes por página, preservando orden y contenido."""
+    if max_part_bytes <= 0:
+        raise ValueError("El tamaño máximo de parte debe ser positivo.")
+    reader = PdfReader(io.BytesIO(pdf_bytes))
+    parts = []
+    current_pages = []
+    current_start = 1
+
+    def serialize(pages):
+        writer = PdfWriter()
+        for page in pages:
+            writer.add_page(page)
+        output = io.BytesIO()
+        writer.write(output)
+        return output.getvalue()
+
+    for page_number, page in enumerate(reader.pages, start=1):
+        candidate = current_pages + [page]
+        candidate_bytes = serialize(candidate)
+        if len(candidate_bytes) > max_part_bytes and current_pages:
+            previous_bytes = serialize(current_pages)
+            parts.append((previous_bytes, current_start, page_number - 1))
+            current_pages = [page]
+            current_start = page_number
+            candidate_bytes = serialize(current_pages)
+        else:
+            current_pages = candidate
+        if len(candidate_bytes) > max_part_bytes:
+            raise OfficialDownloadError(
+                f"La página {page_number} por sí sola supera el límite de almacenamiento por parte."
+            )
+
+    if current_pages:
+        parts.append((serialize(current_pages), current_start, len(reader.pages)))
+    return parts

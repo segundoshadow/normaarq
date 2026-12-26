@@ -22,7 +22,7 @@ as $$
     select
       regexp_replace(
         lower(regexp_replace(btrim(coalesce(search_query, '')),
-          '^(art(iculo|ículo)?\\.?[[:space:]]*)', '', 'i')),
+          '^(art(iculo|ículo)?\.?[[:space:]]*)', '', 'i')),
         '[[:space:]]+', ' ', 'g'
       ) as article_key,
       websearch_to_tsquery('spanish', coalesce(search_query, '')) as ts_query

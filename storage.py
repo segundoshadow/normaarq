@@ -152,3 +152,31 @@ def search_pages(query, jurisdiction="Todas", limit=10):
     }).execute()
     return response.data or []
 
+
+
+def list_document_relations():
+    client = get_client()
+    rows = client.table("document_relations").select(
+        "id,document_id,related_document_id,relation_type,relation_date,evidence_url,notes"
+    ).order("created_at", desc=True).execute().data or []
+    return rows
+
+
+def save_document_relation(document_id, related_document_id, relation_type,
+                           relation_date=None, evidence_url=None, notes=None):
+    if not document_id or not related_document_id or document_id == related_document_id:
+        raise ValueError("Seleccioná dos documentos diferentes.")
+    client = get_client()
+    payload = {
+        "document_id": document_id,
+        "related_document_id": related_document_id,
+        "relation_type": relation_type,
+        "relation_date": str(relation_date) if relation_date else None,
+        "evidence_url": evidence_url or None,
+        "notes": notes or None,
+    }
+    return client.table("document_relations").insert(payload).execute().data
+
+
+def delete_document_relation(relation_id):
+    get_client().table("document_relations").delete().eq("id", relation_id).execute()

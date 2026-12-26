@@ -72,6 +72,26 @@ def all_pages():
     ]
 
 
+def save_html_source_document(filename, jurisdiction, norm_type, number, source_url,
+                              source_name, notes, html_text):
+    """Registra una fuente HTML sin fabricar PDF ni paginación."""
+    client = get_client()
+    raw = str(html_text).encode("utf-8")
+    digest = hashlib.sha256(raw).hexdigest()
+    existing = client.table("documents").select("id,filename").eq("sha256", digest).limit(1).execute().data
+    if existing:
+        return False, existing[0]["id"], "La misma fuente HTML ya está incorporada como " + existing[0]["filename"]
+    safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", Path(filename).name).strip("._") or "fuente_normativa.html"
+    doc = client.table("documents").insert({
+        "filename": safe_name, "sha256": digest, "jurisdiction": jurisdiction,
+        "norm_type": norm_type, "norm_number": number or None,
+        "status": "Sin verificar", "official_source_url": source_url,
+        "official_source_name": source_name or None, "notes": notes or None,
+        "source_format": "html", "storage_path": None,
+    }).execute().data[0]
+    return True, doc["id"], safe_name
+
+
 def save_document(filename, jurisdiction, norm_type, number, sanction_date,
                   status, source_url, notes, pdf_bytes, pages, *,
                   municipality=None, publication_date=None, consolidated_at=None,
@@ -294,17 +314,23 @@ def list_document_articles(document_id=None, query=None, limit=200):
     return rows
 
 
-def save_document_article(document_id, article_number, content, page_start, page_end,
+def save_document_article(document_id, article_number, content, page_start=None, page_end=None,
                           article_title=None, extraction_method="manual",
                           extraction_status="pendiente",
-                          verification_status="sin_verificar", evidence_note=None):
+                          verification_status="sin_verificar", evidence_note=None,
+                          source_locator=None, source_url=None):
     """Guarda una unidad normativa con páginas y estado de revisión explícitos."""
     if not document_id or not str(article_number).strip() or not str(content).strip():
         raise ValueError("El documento, número de artículo y texto son obligatorios.")
-    start, end = int(page_start), int(page_end)
-    if start < 1 or end < start:
-        raise ValueError("El rango de páginas debe ser válido y comenzar en 1 o más.")
-    if extraction_method not in {"manual", "pdf_text_heuristic", "ocr", "import"}:
+    if page_start is None and page_end is None:
+        start, end = None, None
+    elif page_start is None or page_end is None:
+        raise ValueError("Indicá ambas páginas o ninguna; las fuentes HTML usan ubicadores.")
+    else:
+        start, end = int(page_start), int(page_end)
+        if start < 1 or end < start:
+            raise ValueError("El rango de páginas debe ser válido y comenzar en 1 o más.")
+    if extraction_method not in {"manual", "pdf_text_heuristic", "ocr", "import", "html_import"}:
         raise ValueError("Método de extracción no admitido.")
     if extraction_status not in {"pendiente", "revisado", "rechazado"}:
         raise ValueError("Estado de extracción no admitido.")
@@ -317,6 +343,8 @@ def save_document_article(document_id, article_number, content, page_start, page
         "content": str(content).strip(),
         "page_start": start,
         "page_end": end,
+        "source_locator": source_locator or None,
+        "source_url": source_url or None,
         "extraction_method": extraction_method,
         "extraction_status": extraction_status,
         "verification_status": verification_status,

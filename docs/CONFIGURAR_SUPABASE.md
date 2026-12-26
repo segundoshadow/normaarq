@@ -99,3 +99,14 @@ En la Biblioteca normativa, la sección **Relaciones entre normas** permite vinc
 ## Respaldo descargable de la biblioteca
 
 La sección Biblioteca normativa incluye **Preparar respaldo completo**. El ZIP contiene `manifest.json`, `documents.json`, `document_pages.json`, `document_relations.json` y los PDFs originales en `pdfs/`. No incluye secretos ni credenciales. Descargá y conservá el archivo en un lugar externo y seguro. El respaldo es una exportación lógica para conservación y migración; no reemplaza un backup físico de PostgreSQL ni una prueba de restauración. Antes de uso productivo, mantener además copias independientes y verificar periódicamente que los ZIP puedan abrirse.
+
+
+## 8. Historial de versiones normativas (migración 004)
+
+La migración `supabase/migrations/004_normative_versions.sql` crea dos estructuras:
+- `normative_families`: identifica una norma como unidad lógica por jurisdicción, municipio, tipo, número y año.
+- `normative_versions`: asocia documentos PDF existentes a esa familia y clasifica cada pieza como original, modificatoria, texto ordenado, texto consolidado, reglamentación o anexo.
+
+Para actualizar el proyecto existente, ejecutar una sola vez el archivo completo de migración 004 en Supabase → SQL Editor. Es aditiva y no modifica los documentos ya cargados. El historial se administra desde Biblioteca → Familias normativas e historial de versiones.
+
+Las fechas de vigencia, fechas de corte y estados de verificación son campos explícitos y requieren respaldo documental. La aplicación no calcula ni presume vigencia por el orden cronológico de los documentos. Una familia puede contener varias piezas normativas y no equivale por sí misma a una cadena jurídica completa.

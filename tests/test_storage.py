@@ -150,7 +150,8 @@ class DocumentArticlesTests(unittest.TestCase):
         table.upsert.assert_called_once_with({
             "document_id": "doc", "article_number": "12",
             "article_title": "Ámbito", "content": "Texto del artículo",
-            "page_start": 4, "page_end": 5, "extraction_method": "import",
+            "page_start": 4, "page_end": 5, "source_locator": None, "source_url": None,
+            "extraction_method": "import",
             "extraction_status": "revisado", "verification_status": "verificado",
             "evidence_note": "Contraste con publicación oficial"
         }, on_conflict="document_id,article_number")

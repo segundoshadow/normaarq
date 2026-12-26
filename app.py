@@ -4,6 +4,7 @@ from datetime import date, datetime
 from pypdf import PdfReader
 from online_normative import search_official_sources
 from source_registry import OFFICIAL_SOURCES, CATALOG_CHECKED_AT
+from official_import import download_official_pdf, OfficialDownloadError
 from storage import (search_pages, metrics, list_documents, save_document, delete_document,
                      list_document_relations, save_document_relation, delete_document_relation,
                      create_backup_archive, list_normative_families, save_normative_family,
@@ -287,6 +288,51 @@ elif section == "Biblioteca":
                             st.info(message)
                     except Exception as exc:
                         st.error(f"No se pudo incorporar {file.name}: {type(exc).__name__}: {exc}")
+        st.markdown("### Importación desde URL oficial")
+        st.caption("Descarga únicamente desde dominios HTTPS oficiales de la jurisdicción elegida. Se comprueba cada redirección, el tipo de archivo, su firma PDF y un máximo de 45 MB. Los textos descargados quedan sin verificar.")
+        with st.expander("Incorporar PDF desde un portal oficial", expanded=False):
+            with st.form("official_pdf_import_form", clear_on_submit=True):
+                official_url = st.text_input("URL directa del PDF oficial", placeholder="https://...")
+                official_filename = st.text_input("Nombre para la biblioteca", placeholder="Ej.: Codigo_Urbanistico_CABA_2026.pdf")
+                imp_left, imp_right = st.columns(2)
+                with imp_left:
+                    official_jurisdiction = st.selectbox("Jurisdicción de la fuente", ["CABA", "Provincia de Buenos Aires"])
+                    official_type = st.selectbox("Tipo normativo", ["Código", "Ley", "Decreto-Ley", "Decreto", "Resolución", "Anexo", "Reglamento técnico", "Otro"])
+                with imp_right:
+                    official_number = st.text_input("Número / identificación", placeholder="Ej.: Ley 6099")
+                    official_name = st.text_input("Organismo / portal", value="Boletín Oficial / portal oficial")
+                official_notes = st.text_area("Notas de procedencia", placeholder="Versión, fecha de corte, anexo, observaciones...")
+                official_import_submit = st.form_submit_button("Descargar e incorporar PDF")
+            if official_import_submit:
+                try:
+                    payload, final_url = download_official_pdf(official_url.strip(), official_jurisdiction)
+                    reader = PdfReader(io.BytesIO(payload))
+                    extracted = []
+                    for page_num, page in enumerate(reader.pages, start=1):
+                        page_text = page.extract_text(extraction_mode="layout") or ""
+                        if page_text.strip():
+                            extracted.append((page_num, page_text))
+                    if not extracted:
+                        st.warning("El PDF no contiene texto extraíble. No se incorporó; requiere OCR y revisión.")
+                    else:
+                        saved, message = save_document(
+                            official_filename.strip() or "documento_oficial.pdf",
+                            official_jurisdiction, official_type, official_number,
+                            None, "Sin verificar", final_url,
+                            official_notes or "Descargado desde un dominio oficial permitido. Vigencia y contenido pendientes de verificación.",
+                            payload, extracted,
+                            official_source_name=official_name.strip() or "Portal oficial",
+                            source_checked_at=date.today(),
+                        )
+                        if saved:
+                            st.success(f"{message}: {len(extracted)} páginas indexadas. El documento quedó sin verificar.")
+                        else:
+                            st.info(message)
+                except (OfficialDownloadError, ValueError) as exc:
+                    st.error(f"No se pudo incorporar el PDF oficial: {exc}")
+                except Exception as exc:
+                    st.error(f"Falló la importación: {type(exc).__name__}: {exc}")
+
         st.markdown("### Documentos incorporados")
         try:
             rows, page_counts = list_documents()

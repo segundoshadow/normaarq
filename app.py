@@ -282,6 +282,25 @@ elif section == "Biblioteca":
                 st.info("Todavía no hay documentos cargados.")
         except Exception as exc:
             st.error(f"No se pudo conectar con la biblioteca persistente: {type(exc).__name__}: {exc}")
+        st.markdown("### Respaldo de la biblioteca")
+        st.caption("Generá un archivo ZIP con metadatos, textos indexados, relaciones y PDFs originales. Guardalo fuera de Supabase.")
+        if st.button("Preparar respaldo completo", key="create_normaarq_backup"):
+            try:
+                backup_bytes, backup_info = create_backup_archive()
+                st.session_state["normaarq_backup_bytes"] = backup_bytes
+                st.session_state["normaarq_backup_name"] = "normaarq_backup_" + datetime.now().strftime("%Y%m%d_%H%M%S") + ".zip"
+                st.success(f"Respaldo preparado: {backup_info['documents']} documentos, {backup_info['pages']} páginas y {backup_info['relations']} relaciones.")
+            except Exception as exc:
+                st.error(f"No se pudo generar el respaldo: {type(exc).__name__}: {exc}")
+        if st.session_state.get("normaarq_backup_bytes"):
+            st.download_button(
+                "Descargar respaldo ZIP",
+                data=st.session_state["normaarq_backup_bytes"],
+                file_name=st.session_state["normaarq_backup_name"],
+                mime="application/zip",
+                key="download_normaarq_backup",
+            )
+
         st.markdown("### Relaciones entre normas")
         try:
             relation_docs, _ = list_documents()

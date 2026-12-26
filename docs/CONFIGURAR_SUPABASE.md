@@ -1,53 +1,73 @@
 # Configurar almacenamiento persistente para NormaArq
 
-Esta etapa prepara Supabase (PostgreSQL + Storage). El esquema y la guía no activan por sí solos la persistencia: falta crear el proyecto y configurar los secretos de Streamlit.
+Esta guía corresponde a la rama de prueba `redisenio-v1`. La integración de PostgreSQL y Storage ya está implementada en el código; estos pasos configuran el proyecto externo y verifican el funcionamiento.
 
 ## 1. Crear el proyecto
 
 1. Abrir https://supabase.com/ y crear una cuenta.
-2. Crear un proyecto llamado normaarq, elegir una región cercana (por ejemplo São Paulo si está disponible) y una contraseña robusta para la base.
+2. Crear un proyecto llamado `normaarq`, elegir una región cercana (por ejemplo São Paulo si está disponible) y una contraseña robusta para la base.
 3. Esperar a que termine la creación.
-4. En Project Settings → API copiar el Project URL y una clave de backend secreta (service_role heredada o sb_secret_...). Nunca usar ni publicar esa clave en el repositorio.
+4. En Project Settings → API Keys (o API), copiar el Project URL y una clave secreta de backend (`sb_secret_...` o la clave heredada `service_role`). Nunca usar la clave publishable/anon como secreto de backend ni publicar la clave secreta.
 
-El plan Free tiene cuotas y puede pausar proyectos con una semana de inactividad. No incluye backups automáticos del plan Pro. Consultar los límites vigentes antes de usarlo para trabajo crítico.
+El plan Free tiene cuotas, puede pausar proyectos por inactividad y no ofrece las mismas opciones de backup que los planes pagos. Consultar los límites vigentes antes de usarlo como archivo profesional crítico.
 
-## 2. Crear tablas y bucket privado
+## 2. Crear tablas, permisos y bucket privado
 
 1. En Supabase abrir SQL Editor → New query.
-2. Copiar y ejecutar todo el archivo supabase/schema.sql de este repositorio.
-3. Verificar en Table Editor que existan documents y document_pages.
-4. Verificar en Storage que exista el bucket privado normaarq-pdfs.
+2. Copiar y ejecutar el contenido completo de `supabase/schema.sql` de esta rama.
+3. Verificar en Table Editor que existan `documents` y `document_pages`.
+4. Verificar en Storage que exista `normaarq-pdfs` y comprobar que `public = false` con:
 
-El esquema deja las tablas sin acceso para visitantes anónimos o usuarios finales. La aplicación accederá desde el backend con una clave secreta que nunca debe exponerse en el navegador ni en GitHub.
+   ```sql
+   select id, name, public from storage.buckets where id = 'normaarq-pdfs';
+   ```
+
+El esquema habilita RLS y revoca permisos de `anon` y `authenticated` sobre las tablas de NormaArq. También concede al rol `service_role` los permisos de backend necesarios para las tablas y el Storage. No crear políticas públicas para este bucket.
 
 ## 3. Guardar credenciales en Streamlit Cloud
 
 1. Abrir el panel de la app en https://share.streamlit.io/.
-2. Abrir el menú de la aplicación → Settings / Edit secrets.
-3. El código de integración ya está en la rama `redisenio-v1`. Pegar los valores con esta estructura (reemplazar los ejemplos):
+2. Abrir el menú de la aplicación → Settings → Secrets.
+3. Pegar los valores con esta estructura (reemplazar los ejemplos):
 
-    [supabase]
-    url = "https://TU-PROYECTO.supabase.co"
-    secret_key = "TU_CLAVE_SECRETA_DE_BACKEND"
+   ```toml
+   [supabase]
+   url = "https://TU-PROYECTO.supabase.co"
+   secret_key = "TU_CLAVE_SECRETA_DE_BACKEND"
 
-    [security]
-    admin_password = "UNA_CONTRASEÑA_LARGA_Y_UNICA"
+   [security]
+   admin_password = "UNA_CONTRASEÑA_LARGA_Y_UNICA"
+   ```
 
 4. Guardar y reiniciar la aplicación.
 
-No pegar las credenciales en el chat, en Issues, en archivos del repositorio ni en capturas. La clave secreta concede acceso elevado a la base y al almacenamiento. Si se expone, rotarla desde Supabase.
+La URL debe ser la raíz del proyecto, sin rutas como `/rest/v1` ni `/storage/v1`. El código normaliza el sufijo `/rest/v1`, pero se recomienda guardar la URL raíz.
 
-## 4. Qué falta para activar el servicio
+No pegar las credenciales en el chat, Issues, archivos del repositorio ni capturas. La clave secreta concede acceso elevado a la base y al almacenamiento. Si se expone, rotarla desde Supabase.
 
-- Crear el proyecto Supabase y ejecutar `supabase/schema.sql`.
-- Configurar `url`, `secret_key` y `admin_password` en Streamlit Secrets.
-- Probar carga, búsqueda, eliminación y persistencia después de reiniciar Streamlit.
-- Incorporar límites de tamaño, backups y una política de recuperación antes de usarlo como repositorio crítico.
+## 4. Pruebas de aceptación
 
-La rama de prueba ya utiliza PostgreSQL para los metadatos y páginas, y el bucket privado para los PDF. Hasta completar la configuración y las pruebas reales de extremo a extremo, no cargar documentación única ni material confidencial.
+La rama `redisenio-v1` fue probada manualmente en Streamlit con:
+- Inicio de sesión administrativo.
+- Consulta de biblioteca inicialmente vacía.
+- Carga de un PDF de prueba y extracción de 2 páginas.
+- Persistencia del documento y sus páginas después de reiniciar la app.
+- Búsqueda del texto incorporado.
+- Eliminación del registro y del archivo asociado.
 
-## Fuentes oficiales de implementación
+Estas pruebas validan el circuito básico de persistencia, no constituyen todavía una auditoría de seguridad ni un sistema de backup. Antes de incorporar un corpus normativo definitivo, implementar y probar una política de copias de seguridad y recuperación.
+
+## 5. Criterios de seguridad y alcance
+
+- Los PDF se guardan en un bucket privado.
+- Las credenciales de backend permanecen exclusivamente en Streamlit Secrets.
+- No habilitar acceso público a las tablas ni al bucket.
+- Los estados de vigencia son datos declarados al catalogar; la aplicación todavía no reconstruye automáticamente la cadena de modificatorias ni certifica vigencia.
+- La búsqueda documental actual es textual; todavía no interpreta jurídicamente los documentos ni utiliza IA para fundamentar respuestas.
+
+## Fuentes oficiales
 
 - Streamlit: https://docs.streamlit.io/develop/tutorials/databases/supabase
 - Supabase API keys: https://supabase.com/docs/guides/getting-started/api-keys
+- Supabase Storage access control: https://supabase.com/docs/guides/storage/security/access-control
 - Supabase pricing: https://supabase.com/pricing

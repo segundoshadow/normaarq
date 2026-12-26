@@ -5,7 +5,7 @@ from pypdf import PdfReader
 from online_normative import search_official_sources
 from source_registry import OFFICIAL_SOURCES, CATALOG_CHECKED_AT
 from official_import import download_official_pdf, split_pdf_into_parts, OfficialDownloadError
-from html_normative import download_official_html, parse_article_units, OfficialHtmlImportError
+from html_normative import download_official_html, parse_article_units, validate_article_sequence, OfficialHtmlImportError
 from storage import (search_pages, metrics, list_documents, save_document, delete_document,
                      list_document_relations, save_document_relation, delete_document_relation,
                      create_backup_archive, list_normative_families, save_normative_family,
@@ -392,9 +392,7 @@ elif section == "Biblioteca":
                         if not units:
                             raise OfficialHtmlImportError("No se detectaron encabezados de artículos. No se incorporó el texto.")
                         if html_url.strip() == "https://normas.gba.gob.ar/documentos/5B3DztjV.html":
-                            numbers = [unit["article_number"] for unit in units]
-                            if numbers != [str(i) for i in range(1, 105)]:
-                                raise OfficialHtmlImportError("La extracción no contiene exactamente los artículos 1 a 104 en orden. No se incorporó; revisar la fuente y el parser.")
+                            validate_article_sequence(units, 104, required=("52 bis",))
                         saved, source_id, message = save_html_source_document(
                             html_filename, html_jurisdiction, html_norm_type,
                             html_norm_number, final_html_url, html_source_name,

@@ -160,6 +160,17 @@ class NormativeVersionTests(unittest.TestCase):
 
 class DocumentArticlesTests(unittest.TestCase):
     @patch.object(storage, "get_client")
+    def test_article_list_requests_html_source_provenance(self, get_client):
+        client = get_client.return_value
+        request = client.table.return_value.select.return_value.order.return_value.limit.return_value
+        request.execute.return_value.data = [{"article_number": "52 bis", "source_locator": "Art. 52 bis", "source_url": "https://example.org/norma"}]
+        rows = storage.list_document_articles("doc")
+        fields = client.table.return_value.select.call_args.args[0]
+        self.assertIn("source_locator", fields)
+        self.assertIn("source_url", fields)
+        self.assertEqual(rows[0]["source_locator"], "Art. 52 bis")
+
+    @patch.object(storage, "get_client")
     def test_article_requires_valid_page_range_without_database_call(self, get_client):
         with self.assertRaises(ValueError):
             storage.save_document_article("doc", "5", "Texto", 8, 7)

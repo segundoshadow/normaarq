@@ -321,7 +321,7 @@ def list_document_articles(document_id=None, query=None, limit=200):
     client = get_client()
     request = client.table("document_articles").select(
         "id,document_id,article_number,article_title,content,page_start,page_end,"
-        "extraction_method,extraction_status,verification_status,evidence_note,created_at,updated_at"
+        "extraction_method,extraction_status,verification_status,evidence_note,source_locator,source_url,created_at,updated_at"
     ).order("page_start").limit(max(1, min(int(limit), 500)))
     if document_id:
         request = request.eq("document_id", document_id)

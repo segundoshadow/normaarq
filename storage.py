@@ -214,3 +214,60 @@ def create_backup_archive():
             archive.writestr("pdfs/" + path, pdf)
     buffer.seek(0)
     return buffer.getvalue(), manifest
+
+
+def list_normative_families():
+    client = get_client()
+    return client.table("normative_families").select("*").order("jurisdiction").order("norm_type").order("norm_number").execute().data or []
+
+
+def save_normative_family(jurisdiction, municipality, norm_type, norm_number,
+                          norm_year=None, title=None, notes=None):
+    payload = {
+        "jurisdiction": jurisdiction,
+        "municipality": municipality or None,
+        "norm_type": norm_type,
+        "norm_number": norm_number or None,
+        "norm_year": int(norm_year) if norm_year else None,
+        "title": title or None,
+        "notes": notes or None,
+    }
+    return get_client().table("normative_families").insert(payload).execute().data
+
+
+def list_normative_versions(family_id=None):
+    client = get_client()
+    query = client.table("normative_versions").select(
+        "id,family_id,source_document_id,version_kind,version_label,valid_from,valid_to,as_of_date,verification_status,evidence_url,change_summary,notes,created_at"
+    ).order("created_at", desc=True)
+    if family_id:
+        query = query.eq("family_id", family_id)
+    return query.execute().data or []
+
+
+def save_normative_version(family_id, source_document_id, version_kind,
+                           version_label=None, valid_from=None, valid_to=None,
+                           as_of_date=None, verification_status="Sin verificar",
+                           evidence_url=None, change_summary=None, notes=None):
+    if not family_id or not source_document_id:
+        raise ValueError("Seleccioná una familia y un documento.")
+    if valid_from and valid_to and valid_to < valid_from:
+        raise ValueError("La fecha final no puede ser anterior a la inicial.")
+    payload = {
+        "family_id": family_id,
+        "source_document_id": source_document_id,
+        "version_kind": version_kind,
+        "version_label": version_label or None,
+        "valid_from": str(valid_from) if valid_from else None,
+        "valid_to": str(valid_to) if valid_to else None,
+        "as_of_date": str(as_of_date) if as_of_date else None,
+        "verification_status": verification_status,
+        "evidence_url": evidence_url or None,
+        "change_summary": change_summary or None,
+        "notes": notes or None,
+    }
+    return get_client().table("normative_versions").insert(payload).execute().data
+
+
+def delete_normative_version(version_id):
+    get_client().table("normative_versions").delete().eq("id", version_id).execute()

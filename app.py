@@ -3,6 +3,7 @@ import re, io, hmac
 from datetime import date, datetime
 from pypdf import PdfReader
 from online_normative import search_official_sources
+from source_registry import OFFICIAL_SOURCES, CATALOG_CHECKED_AT
 from storage import (search_pages, metrics, list_documents, save_document, delete_document,
                      list_document_relations, save_document_relation, delete_document_relation,
                      create_backup_archive, list_normative_families, save_normative_family,
@@ -56,7 +57,7 @@ hr { border-color:#E3E9EC; }
 with st.sidebar:
     st.markdown('<div class="brand">NormaArq</div><div class="brand-sub">Plataforma normativa</div>', unsafe_allow_html=True)
     st.markdown(" ")
-    section = st.radio("ESPACIOS DE TRABAJO", ["Inicio", "Consulta normativa en línea", "Consulta documental", "Biblioteca", "Análisis de proyecto", "Acerca de"], label_visibility="visible")
+    section = st.radio("ESPACIOS DE TRABAJO", ["Inicio", "Fuentes oficiales", "Consulta normativa en línea", "Consulta documental", "Biblioteca", "Análisis de proyecto", "Acerca de"], label_visibility="visible")
     st.markdown("---")
     docs_n, pages_n, caba_n, pba_n = metrics()
     st.caption("BIBLIOTECA ACTUAL")
@@ -112,6 +113,24 @@ if section == "Inicio":
     st.info("La biblioteca todavía no incluye un corpus normativo precargado. Los documentos deben incorporarse y verificarse contra sus fuentes oficiales.")
     st.info("La biblioteca persistente utiliza Supabase: los PDF se guardan en un bucket privado y sus datos y páginas se almacenan en PostgreSQL.")
 
+elif section == "Fuentes oficiales":
+    page_header("REPOSITORIO DE REFERENCIA", "Fuentes oficiales", "Directorio curado de portales públicos para localizar, contrastar y documentar normativa de CABA y Provincia de Buenos Aires.")
+    st.caption("Catálogo revisado: " + CATALOG_CHECKED_AT + ". La clasificación identifica la función de cada portal; no certifica la vigencia de cada norma.")
+    for jurisdiction in ["CABA", "Provincia de Buenos Aires"]:
+        st.markdown("### " + jurisdiction)
+        for source in [item for item in OFFICIAL_SOURCES if item["jurisdiction"] == jurisdiction]:
+            with st.container(border=True):
+                st.markdown("**" + source["name"] + "** · " + source["role"])
+                st.markdown("[" + source["url"] + "](" + source["url"] + ")")
+                st.write(source["scope"])
+                st.caption("Criterio de uso: " + source["caveat"])
+    st.info("Regla de trazabilidad: usar buscadores, digestos y repositorios para localizar y relacionar normas; cuando la autenticidad, publicación o vigencia sea relevante, abrir y conservar el documento oficial correspondiente y sus antecedentes.")
+    st.markdown("#### Cómo priorizar las fuentes")
+    st.markdown("- **Publicación oficial:** acredita qué texto fue publicado y en qué fecha.")
+    st.markdown("- **Sistema de información normativa:** facilita búsqueda, metadatos y relaciones; verificar sus avisos y limitaciones.")
+    st.markdown("- **Digesto o texto consolidado:** facilita lectura sistematizada, pero comprobar alcance, fecha de corte y normas posteriores.")
+    st.markdown("- **Portal temático:** sirve como índice de códigos y anexos; revisar modificatorias y reglamentaciones.")
+    
 elif section == "Consulta normativa en línea":
     page_header("FUENTES OFICIALES · BÚSQUEDA EN INTERNET", "Consulta normativa en línea", "Cada búsqueda consulta sitios oficiales de CABA y Provincia de Buenos Aires y recupera las páginas o PDF disponibles en ese momento.")
     st.info("La búsqueda se realiza en cada consulta. El buscador externo ayuda a localizar documentos oficiales, pero no garantiza que todos los resultados estén indexados ni determina automáticamente la vigencia jurídica.")
@@ -146,10 +165,7 @@ elif section == "Consulta normativa en línea":
                     if item.get("retrieval_error"): st.warning(item["retrieval_error"])
             st.warning("CONTROL DE VIGENCIA: estos resultados son evidencia documental recuperada en línea, no una certificación de vigencia. Verificá modificatorias, derogaciones, texto ordenado, anexos y normativa municipal complementaria.")
     st.markdown("#### Portales oficiales de referencia")
-    st.markdown("- [CABA · Códigos Urbanístico y de Edificación](https://buenosaires.gob.ar/jefatura-de-gabinete/gestion-y-desarrollo-urbano/codigo-urbanistico-y-de-edificacion)")
-    st.markdown("- [CABA · Boletín Oficial](https://boletinoficial.buenosaires.gob.ar/)")
-    st.markdown("- [Provincia de Buenos Aires · Sistema de Información Normativa](https://normas.gba.gob.ar/)")
-    st.markdown("- [Provincia de Buenos Aires · Boletín Oficial](https://boletinoficial.gba.gob.ar/)")
+    st.markdown("El directorio completo, con el alcance y las limitaciones de cada portal, está disponible en **Fuentes oficiales**.")
     st.caption("Primera versión: recupera resultados y texto fuente; todavía no genera una interpretación jurídica con IA ni reconstruye automáticamente toda la cadena de modificatorias.")
 
 elif section == "Consulta documental":

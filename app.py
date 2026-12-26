@@ -252,7 +252,7 @@ elif section == "Biblioteca":
                         if item.get("official_source_url"):
                             st.markdown(f"[Abrir fuente declarada]({item['official_source_url']})")
                         if st.button("Eliminar de la biblioteca", key=f"del_{item['id']}"):
-                            delete_document(filename)
+                            delete_document(item['id'])
                             st.rerun()
             else:
                 st.info("Todavía no hay documentos cargados.")

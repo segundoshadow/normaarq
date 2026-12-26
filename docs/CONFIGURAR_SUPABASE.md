@@ -128,3 +128,17 @@ Los portales son instrumentos de localización y contraste. La app no convierte 
 La migración `supabase/migrations/005_document_articles.sql` incorpora una tabla de artículos vinculados al PDF fuente, con número, título, texto, páginas de origen, método de extracción y estados separados de extracción y verificación. Esto permite construir citas a nivel de artículo sin perder la referencia al documento y las páginas originales.
 
 Los artículos no se crean ni se consideran correctos automáticamente: una extracción heurística u OCR debe quedar pendiente hasta su revisión. El estado `verificado` debe reservarse para unidades contrastadas con el documento oficial y su paginación. Para actualizar un proyecto existente, ejecutar la migración 005 en Supabase → SQL Editor. En instalaciones nuevas, `supabase/schema.sql` ya la incluye.
+
+
+## 11. Importación controlada desde fuentes oficiales
+
+La Biblioteca incorpora una opción para descargar un PDF directamente desde una URL oficial. El módulo `official_import.py` aplica estas restricciones:
+
+- HTTPS obligatorio y dominios permitidos según jurisdicción, tomados de `source_registry.py`.
+- Validación de cada redirección; no permite que una fuente oficial redirija a un dominio ajeno.
+- Solo acepta respuestas PDF o binario con firma inicial `%PDF-`; rechaza HTML.
+- Límite máximo de 45 MB, compatible con el bucket privado configurado.
+- Extrae texto por página con pypdf. Si no hay texto seleccionable, no incorpora el archivo y requiere OCR.
+- Los documentos importados quedan con estado de vigencia "Sin verificar". La descarga desde un portal oficial no certifica vigencia, integridad jurídica ni exhaustividad de modificatorias.
+
+El catálogo `data/catalogo_normativo_inicial.csv` registra URL directa, tipo de fuente y advertencias. Para el Decreto-Ley 8912/77, SINDMA publica el texto ordenado actualizado en HTML; el importador PDF no lo acepta como si fuera un PDF. Deben conservarse por separado el texto original PDF y la versión actualizada HTML, con su fecha de actualización visible.

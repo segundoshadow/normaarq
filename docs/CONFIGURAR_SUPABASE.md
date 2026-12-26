@@ -121,3 +121,10 @@ Criterio de uso:
 - En Provincia de Buenos Aires, SINDMA centraliza un universo amplio de normas y antecedentes, incluso municipales; el Boletín Oficial es la publicación oficial provincial. Para cada caso se deben revisar tipo de acto, publicación, órgano emisor y normativa local aplicable.
 
 Los portales son instrumentos de localización y contraste. La app no convierte automáticamente un registro del buscador en una norma vigente ni presume que el texto consolidado incluya todas las modificaciones posteriores.
+
+
+## 10. Artículos y unidades normativas (migración 005)
+
+La migración `supabase/migrations/005_document_articles.sql` incorpora una tabla de artículos vinculados al PDF fuente, con número, título, texto, páginas de origen, método de extracción y estados separados de extracción y verificación. Esto permite construir citas a nivel de artículo sin perder la referencia al documento y las páginas originales.
+
+Los artículos no se crean ni se consideran correctos automáticamente: una extracción heurística u OCR debe quedar pendiente hasta su revisión. El estado `verificado` debe reservarse para unidades contrastadas con el documento oficial y su paginación. Para actualizar un proyecto existente, ejecutar la migración 005 en Supabase → SQL Editor. En instalaciones nuevas, `supabase/schema.sql` ya la incluye.

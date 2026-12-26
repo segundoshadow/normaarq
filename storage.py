@@ -35,7 +35,7 @@ def get_client():
 def list_documents():
     client = get_client()
     docs = client.table("documents").select(
-        "id,filename,jurisdiction,municipality,norm_type,norm_number,sanction_date,publication_date,consolidated_at,status,official_source_name,official_source_url,storage_path"
+        "id,filename,jurisdiction,municipality,norm_type,norm_number,norm_year,issuing_authority,publication_reference,sanction_date,publication_date,consolidated_at,effective_from,effective_to,status,status_verified_at,status_evidence_url,source_checked_at,official_source_name,official_source_url,storage_path"
     ).order("jurisdiction").order("municipality").order("filename").execute().data or []
     counts = {}
     for row in client.table("document_pages").select("document_id").execute().data or []:
@@ -72,7 +72,9 @@ def all_pages():
 def save_document(filename, jurisdiction, norm_type, number, sanction_date,
                   status, source_url, notes, pdf_bytes, pages, *,
                   municipality=None, publication_date=None, consolidated_at=None,
-                  official_source_name=None):
+                  official_source_name=None, norm_year=None, issuing_authority=None,
+                  publication_reference=None, effective_from=None, effective_to=None,
+                  status_verified_at=None, status_evidence_url=None, source_checked_at=None):
     client = get_client()
     digest = hashlib.sha256(pdf_bytes).hexdigest()
     existing = client.table("documents").select("id,filename").eq("sha256", digest).limit(1).execute().data
@@ -94,10 +96,18 @@ def save_document(filename, jurisdiction, norm_type, number, sanction_date,
             "municipality": municipality or None,
             "norm_type": norm_type,
             "norm_number": number or None,
+            "norm_year": int(norm_year) if norm_year else None,
+            "issuing_authority": issuing_authority or None,
+            "publication_reference": publication_reference or None,
             "sanction_date": str(sanction_date) if sanction_date else None,
             "publication_date": str(publication_date) if publication_date else None,
             "consolidated_at": str(consolidated_at) if consolidated_at else None,
+            "effective_from": str(effective_from) if effective_from else None,
+            "effective_to": str(effective_to) if effective_to else None,
             "status": status,
+            "status_verified_at": str(status_verified_at) if status_verified_at else None,
+            "status_evidence_url": status_evidence_url or None,
+            "source_checked_at": str(source_checked_at) if source_checked_at else None,
             "official_source_name": official_source_name or None,
             "official_source_url": source_url or None,
             "notes": notes or None,

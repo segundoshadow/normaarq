@@ -202,7 +202,7 @@ elif section == "Biblioteca":
                 number = st.text_input("Número / identificación", placeholder="Ej.: Ley 6099 / Decreto-Ley 8912/77")
                 sanction_date = st.date_input("Fecha de sanción", value=None)
                 publication_date = st.date_input("Fecha de publicación oficial", value=None)
-                norm_year = st.number_input("Año de la norma", min_value=1800, max_value=2200, value=2026, step=1)
+                norm_year = st.number_input("Año de la norma (0 = sin dato)", min_value=0, max_value=2200, value=0, step=1)
                 issuing_authority = st.text_input("Autoridad emisora", placeholder="Ej.: Legislatura CABA / Poder Ejecutivo provincial")
                 publication_reference = st.text_input("Boletín / referencia de publicación", placeholder="Ej.: BO CABA N.º ...")
             with right:
@@ -240,7 +240,7 @@ elif section == "Biblioteca":
                             publication_date=publication_date,
                             consolidated_at=consolidated_at,
                             official_source_name=source_name,
-                            norm_year=int(norm_year),
+                            norm_year=int(norm_year) if norm_year else None,
                             issuing_authority=issuing_authority,
                             publication_reference=publication_reference,
                             effective_from=effective_from,

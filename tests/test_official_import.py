@@ -1,7 +1,9 @@
 import unittest
 from unittest.mock import Mock
 
-from official_import import OfficialDownloadError, download_official_pdf
+from official_import import OfficialDownloadError, download_official_pdf, split_pdf_into_parts
+from pypdf import PdfWriter, PdfReader
+import io
 
 
 class OfficialPdfDownloadTests(unittest.TestCase):
@@ -45,6 +47,21 @@ class OfficialPdfDownloadTests(unittest.TestCase):
         with self.assertRaises(OfficialDownloadError):
             download_official_pdf("https://normas.gba.gob.ar/documentos/5B3DztjV.html",
                                   "Provincia de Buenos Aires", session=session)
+
+    def test_splits_pdf_by_pages_and_preserves_page_order(self):
+        writer = PdfWriter()
+        for _ in range(5):
+            writer.add_blank_page(width=72, height=72)
+        source = io.BytesIO()
+        writer.write(source)
+        parts = split_pdf_into_parts(source.getvalue(), max_part_bytes=700)
+        self.assertGreaterEqual(len(parts), 2)
+        expected_start = 1
+        for part_bytes, page_start, page_end in parts:
+            self.assertEqual(page_start, expected_start)
+            self.assertEqual(len(PdfReader(io.BytesIO(part_bytes)).pages), page_end - page_start + 1)
+            expected_start = page_end + 1
+        self.assertEqual(expected_start, 6)
 
     def test_rejects_oversized_download(self):
         session = Mock()

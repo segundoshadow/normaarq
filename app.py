@@ -8,7 +8,7 @@ from storage import (search_pages, metrics, list_documents, save_document, delet
                      list_document_relations, save_document_relation, delete_document_relation,
                      create_backup_archive, list_normative_families, save_normative_family,
                      list_normative_versions, save_normative_version, delete_normative_version,
-                     list_document_articles, save_document_article, delete_document_article)
+                     list_document_articles, save_document_article, delete_document_article, search_articles)
 
 st.set_page_config(page_title="NormaArq | Plataforma normativa", page_icon="⌂", layout="wide", initial_sidebar_state="expanded")
 
@@ -174,6 +174,7 @@ elif section == "Consulta documental":
     a, b = st.columns([1, 2])
     with a:
         jurisdiction = st.selectbox("Jurisdicción", ["Todas", "CABA", "Provincia de Buenos Aires", "Otra"])
+        search_scope = st.selectbox("Buscar en", ["Páginas de documentos", "Artículos registrados"])
         limit = st.slider("Cantidad de resultados", 3, 20, 8)
     with b:
         query = st.text_area("¿Qué necesitás consultar?", placeholder="Ej.: condiciones de iluminación y ventilación de locales de primera clase", height=100)
@@ -182,29 +183,39 @@ elif section == "Consulta documental":
             st.warning("Escribí una consulta para comenzar.")
         else:
             try:
-                results = find_pages(query, jurisdiction, limit)
+                results = (find_pages(query, jurisdiction, limit) if search_scope == "Páginas de documentos" else search_articles(query, jurisdiction, limit))
             except Exception as exc:
                 st.error(f"No se pudo ejecutar la búsqueda en Supabase: {type(exc).__name__}: {exc}")
                 st.info("Verificá que la migración 002_full_text_search.sql esté aplicada y que el backend conserve permisos para ejecutar search_document_pages.")
                 results = None
             if results == []:
-                st.warning("No se encontraron coincidencias en los documentos indexados. Esto no demuestra que la disposición no exista: verificá sinónimos, abreviaturas y documentos pendientes de incorporar.")
+                st.warning("No se encontraron coincidencias en el conjunto seleccionado. Esto no demuestra que la disposición no exista: puede faltar incorporar el documento o registrar sus artículos.")
             elif results is not None:
-                st.success(f"{len(results)} páginas relevantes encontradas.")
-                export = [f"NormaArq | Consulta: {query}", f"Jurisdicción: {jurisdiction}", ""]
+                unit = "artículos" if search_scope == "Artículos registrados" else "páginas"
+                st.success(f"{len(results)} {unit} relevantes encontrados.")
+                export = [f"NormaArq | Consulta: {query}", f"Jurisdicción: {jurisdiction}", f"Alcance: {search_scope}", ""]
                 for item in results:
                     doc_label = item.get("norm_number") or item["filename"]
                     excerpt = (item.get("content") or "").strip()[:4000]
-                    citation = f"{item['norm_type']} {doc_label} · {item['jurisdiction']} · página {item['page_number']}"
+                    if search_scope == "Artículos registrados":
+                        citation = f"{item.get('norm_type') or 'Norma'} {doc_label} · Art. {item['article_number']} · {item['jurisdiction']} · PDF págs. {item['page_start']}–{item['page_end']}"
+                    else:
+                        citation = f"{item['norm_type']} {doc_label} · {item['jurisdiction']} · página {item['page_number']}"
                     with st.expander(citation, expanded=True):
-                        details = [item["filename"], item.get("municipality") or item["jurisdiction"], "Estado declarado: " + (item.get("status") or "Sin verificar")]
+                        details = [item["filename"], item.get("municipality") or item["jurisdiction"]]
+                        if search_scope == "Artículos registrados":
+                            details.extend(["Extracción: " + item.get("extraction_status", "pendiente"), "Verificación: " + item.get("verification_status", "sin_verificar")])
+                        else:
+                            details.append("Estado declarado: " + (item.get("status") or "Sin verificar"))
                         st.caption(" · ".join(details))
                         st.text(excerpt or "(Sin texto extraíble)")
+                        if search_scope == "Artículos registrados":
+                            st.warning("La cita identifica un artículo registrado; revisá su estado de verificación antes de usarlo como fundamento.")
                         if item.get("official_source_url"):
                             st.markdown("**Fuente oficial catalogada:** [" + (item.get("official_source_name") or item["official_source_url"]) + "](" + item["official_source_url"] + ")")
                         else:
                             st.warning("Este documento no tiene una URL de fuente oficial catalogada.")
-                    export.extend([citation, "Archivo: " + item["filename"], "Fuente: " + (item.get("official_source_url") or "No catalogada"), excerpt, ""])
+                    export.extend([citation, "Archivo: " + item["filename"], excerpt, ""])
                 st.download_button("Exportar resultados (.txt)", "\n".join(export), "consulta_normaarq.txt")
     st.caption("La búsqueda utiliza el índice de texto completo en español de PostgreSQL. Los resultados conservan documento, página y fuente catalogada; no interpreta jurídicamente el texto ni confirma vigencia.")
 

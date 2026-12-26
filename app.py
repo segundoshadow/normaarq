@@ -61,12 +61,6 @@ hr { border-color:#E3E9EC; }
 with st.sidebar:
     st.markdown('<div class="brand">NormaArq</div><div class="brand-sub">Plataforma normativa</div>', unsafe_allow_html=True)
     st.markdown(" ")
-    section = st.radio("ESPACIOS DE TRABAJO", ["Inicio", "Fuentes oficiales", "Consulta normativa en línea", "Consulta documental", "Biblioteca", "Análisis de proyecto", "Acerca de"], label_visibility="visible")
-    st.markdown("---")
-    docs_n, pages_n, caba_n, pba_n = metrics()
-    st.caption("BIBLIOTECA ACTUAL")
-    st.markdown(f"**{docs_n}** documentos · **{pages_n}** páginas")
-    st.markdown("---")
     admin_password = st.secrets.get("security", {}).get("admin_password", "")
     if st.session_state.get("admin_authenticated"):
         st.success("Administración habilitada")
@@ -74,17 +68,29 @@ with st.sidebar:
             st.session_state.admin_authenticated = False
             st.rerun()
     elif admin_password:
-        with st.form("admin_login"):
-            password_attempt = st.text_input("Contraseña administrativa", type="password")
-            login_submit = st.form_submit_button("Ingresar")
-        if login_submit:
-            if hmac.compare_digest(password_attempt, admin_password):
-                st.session_state.admin_authenticated = True
-                st.rerun()
-            else:
-                st.error("Contraseña incorrecta.")
+        with st.expander("Acceso administrador"):
+            with st.form("admin_login"):
+                password_attempt = st.text_input("Contraseña", type="password")
+                login_submit = st.form_submit_button("Ingresar")
+            if login_submit:
+                if hmac.compare_digest(password_attempt, admin_password):
+                    st.session_state.admin_authenticated = True
+                    st.rerun()
+                else:
+                    st.error("Contraseña incorrecta.")
     else:
         st.caption("Administración no configurada.")
+
+    navigation = ["Inicio", "Consulta documental", "Consulta normativa en línea", "Fuentes oficiales", "Análisis de proyecto"]
+    if st.session_state.get("admin_authenticated"):
+        navigation.append("Biblioteca")
+    navigation.append("Acerca de")
+    section = st.radio("MENÚ", navigation, label_visibility="visible", key="workspace_nav")
+
+    st.markdown("---")
+    docs_n, pages_n, caba_n, pba_n = metrics()
+    st.caption("BIBLIOTECA ACTUAL")
+    st.markdown(f"**{docs_n}** documentos · **{pages_n}** páginas")
     st.caption("Cobertura inicial: CABA y Provincia de Buenos Aires")
     st.markdown("---")
     st.markdown('<div class="small-note">NormaArq · Herramienta de apoyo profesional</div>', unsafe_allow_html=True)
@@ -94,9 +100,9 @@ st.markdown('<div class="small-note">ARGENTINA &nbsp; / &nbsp; CABA + PROVINCIA 
 if section == "Inicio":
     st.markdown("""
     <div class="hero">
-      <div class="eyebrow">Investigación normativa · Arquitectura · Urbanismo</div>
-      <h2>La normativa, ordenada para proyectar mejor.</h2>
-      <p>Un espacio de trabajo para consultar códigos, organizar fuentes oficiales y analizar requisitos urbanísticos y edilicios. Cada conclusión deberá poder rastrearse hasta su documento de origen.</p>
+      <div class="eyebrow">Normativa urbana y edilicia · Argentina</div>
+      <h2>Encontrá la norma que necesitás.</h2>
+      <p>Consultá documentos, artículos y fuentes oficiales de CABA y Provincia de Buenos Aires. Accedé al texto de origen y revisá su procedencia.</p>
     </div>
     """, unsafe_allow_html=True)
     docs_n, pages_n, caba_n, pba_n = metrics()
@@ -108,11 +114,14 @@ if section == "Inicio":
     st.markdown("### Herramientas")
     cards = st.columns(3)
     with cards[0]:
-        st.markdown('<div class="section-card"><h3>⌕ &nbsp; Consulta normativa</h3><p>Buscá conceptos dentro de los documentos incorporados y localizá las páginas relevantes.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-card"><h3>⌕ &nbsp; Buscar normativa</h3><p>Encontrá artículos y fragmentos por tema, palabra o número de artículo.</p></div>', unsafe_allow_html=True)
+        st.button("Ir a la búsqueda", type="primary", use_container_width=True, key="home_search", on_click=lambda: st.session_state.update({"workspace_nav": "Consulta documental"}))
     with cards[1]:
-        st.markdown('<div class="section-card"><h3>▤ &nbsp; Biblioteca documental</h3><p>Catalogá normas por jurisdicción, tipo, número, fecha y estado de vigencia declarado.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-card"><h3>↗ &nbsp; Fuentes oficiales</h3><p>Localizá portales públicos y consultá normativa publicada en línea.</p></div>', unsafe_allow_html=True)
+        st.button("Consultar fuentes", use_container_width=True, key="home_sources", on_click=lambda: st.session_state.update({"workspace_nav": "Consulta normativa en línea"}))
     with cards[2]:
-        st.markdown('<div class="section-card"><h3>⌂ &nbsp; Análisis de proyecto</h3><p>Organizá datos parcelarios, superficies y observaciones para una revisión preliminar.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-card"><h3>⌂ &nbsp; Proyecto</h3><p>Calculá relaciones preliminares entre parcela y superficies proyectadas.</p></div>', unsafe_allow_html=True)
+        st.button("Analizar proyecto", use_container_width=True, key="home_project", on_click=lambda: st.session_state.update({"workspace_nav": "Análisis de proyecto"}))
     st.markdown(" ")
     if docs_n:
         st.info(f"Corpus inicial disponible: {docs_n} documentos y {pages_n} páginas indexadas. La biblioteca incluye fuentes PDF y HTML; los textos y su vigencia deben contrastarse con las publicaciones oficiales antes de utilizarlos profesionalmente.")
@@ -139,7 +148,7 @@ elif section == "Fuentes oficiales":
     st.markdown("- **Portal temático:** sirve como índice de códigos y anexos; revisar modificatorias y reglamentaciones.")
     
 elif section == "Consulta normativa en línea":
-    page_header("FUENTES OFICIALES · BÚSQUEDA EN INTERNET", "Consulta normativa en línea", "Cada búsqueda consulta sitios oficiales de CABA y Provincia de Buenos Aires y recupera las páginas o PDF disponibles en ese momento.")
+    page_header("BÚSQUEDA EN PORTALES PÚBLICOS", "Consultar fuentes oficiales", "Buscá normas y requisitos en sitios oficiales de CABA y Provincia de Buenos Aires.")
     st.info("La búsqueda se realiza en cada consulta. El buscador externo ayuda a localizar documentos oficiales, pero no garantiza que todos los resultados estén indexados ni determina automáticamente la vigencia jurídica.")
     jur = st.selectbox("Jurisdicción a consultar", ["Todas", "CABA", "Provincia de Buenos Aires"], key="online_jurisdiction")
     q = st.text_area("¿Qué norma, tema o requisito necesitás investigar?", placeholder="Ej.: altura máxima y retiros para una parcela en CABA; artículo de la Ley 8912; usos permitidos...", height=110, key="online_query")
@@ -176,15 +185,15 @@ elif section == "Consulta normativa en línea":
     st.caption("Primera versión: recupera resultados y texto fuente; todavía no genera una interpretación jurídica con IA ni reconstruye automáticamente toda la cadena de modificatorias.")
 
 elif section == "Consulta documental":
-    page_header("BÚSQUEDA DOCUMENTAL", "Consulta normativa", "Encontrá disposiciones y fragmentos en los documentos PDF y HTML incorporados a la biblioteca.")
+    page_header("BUSCADOR NORMATIVO", "¿Qué necesitás encontrar?", "Buscá por tema, palabra clave o número de artículo en los documentos incorporados.")
     a, b = st.columns([1, 2])
     with a:
         jurisdiction = st.selectbox("Jurisdicción", ["Todas", "CABA", "Provincia de Buenos Aires", "Otra"])
-        search_scope = st.selectbox("Buscar en", ["Páginas de documentos", "Artículos registrados"])
-        limit = st.slider("Cantidad de resultados", 3, 20, 8)
+        search_scope = st.selectbox("Tipo de búsqueda", ["Páginas de documentos", "Artículos registrados"], help="Usá artículos para buscar números como 52 bis; páginas para búsquedas por tema.")
+        limit = st.select_slider("Resultados", options=[5, 8, 10, 15, 20], value=8)
     with b:
-        query = st.text_area("¿Qué necesitás consultar?", placeholder="Ej.: condiciones de iluminación y ventilación de locales de primera clase", height=100)
-    if st.button("Buscar en la biblioteca", type="primary", use_container_width=False):
+        query = st.text_input("Tema, palabra o artículo", placeholder="Ej.: iluminación y ventilación · 52 bis · altura máxima")
+    if st.button("Buscar", type="primary", use_container_width=True):
         if not query.strip():
             st.warning("Escribí una consulta para comenzar.")
         else:
@@ -684,7 +693,7 @@ elif section == "Biblioteca":
 
 
 elif section == "Análisis de proyecto":
-    page_header("DATOS DEL PROYECTO", "Análisis preliminar", "Registrá información parcelaria y del proyecto. Los resultados son descriptivos, no una verificación normativa.")
+    page_header("HERRAMIENTA DE PROYECTO", "Análisis preliminar", "Cargá los datos de una parcela y obtené relaciones aritméticas orientativas. No verifica indicadores urbanísticos.")
     with st.form("project_form"):
         a,b = st.columns(2)
         with a:

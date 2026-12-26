@@ -206,13 +206,17 @@ elif section == "Biblioteca":
             left, right = st.columns(2)
             with left:
                 jurisdiction = st.selectbox("Jurisdicción", ["CABA", "Provincia de Buenos Aires", "Otra"])
+                municipality = st.text_input("Municipio / partido (si corresponde)", placeholder="Ej.: La Plata, Tigre, Bahía Blanca")
                 norm_type = st.selectbox("Tipo de documento", ["Código", "Ley", "Decreto", "Resolución", "Disposición", "Anexo", "Ordenanza", "Otro"])
-                number = st.text_input("Número / identificación", placeholder="Ej.: Ley 6099 / Decreto ...")
-                sanction_date = st.date_input("Fecha de sanción o publicación", value=None)
+                number = st.text_input("Número / identificación", placeholder="Ej.: Ley 6099 / Decreto-Ley 8912/77")
+                sanction_date = st.date_input("Fecha de sanción", value=None)
+                publication_date = st.date_input("Fecha de publicación oficial", value=None)
             with right:
                 status = st.selectbox("Estado de vigencia (declarado)", ["Sin verificar", "Vigente", "Modificada", "Derogada", "Texto ordenado"])
+                consolidated_at = st.date_input("Fecha de corte del texto ordenado", value=None)
+                source_name = st.text_input("Organismo / fuente oficial", placeholder="Ej.: Boletín Oficial / Sistema de Información Normativa")
                 source_url = st.text_input("URL de fuente oficial", placeholder="https://...")
-                notes = st.text_area("Notas de catalogación", placeholder="Modificatorias, alcance, observaciones...")
+                notes = st.text_area("Notas de catalogación", placeholder="Modificatorias, alcance, anexos, observaciones...")
             uploads = st.file_uploader("Archivo PDF", type=["pdf"], accept_multiple_files=True)
             submitted = st.form_submit_button("Procesar e incorporar documentos", type="primary")
         if submitted:
@@ -233,6 +237,10 @@ elif section == "Biblioteca":
                         saved, message = save_document(
                             file.name, jurisdiction, norm_type, number, sanction_date,
                             status, source_url, notes, file.getvalue(), extracted,
+                            municipality=municipality,
+                            publication_date=publication_date,
+                            consolidated_at=consolidated_at,
+                            official_source_name=source_name,
                         )
                         if saved:
                             st.success(f"{message}: {len(extracted)} páginas guardadas en Supabase.")
@@ -248,7 +256,11 @@ elif section == "Biblioteca":
                     filename = item["filename"]
                     with st.expander(f"{filename} · {item['jurisdiction']} · {item['status']}"):
                         st.write(f"**Tipo:** {item['norm_type']} | **Identificación:** {item.get('norm_number') or 'Sin dato'}")
-                        st.write(f"**Fecha:** {item.get('sanction_date') or 'Sin dato'} | **Páginas indexadas:** {page_counts.get(item['id'], 0)}")
+                        st.write(f"**Ámbito:** {item.get('municipality') or item['jurisdiction']}")
+                        st.write(f"**Sanción:** {item.get('sanction_date') or 'Sin dato'} | **Publicación:** {item.get('publication_date') or 'Sin dato'}")
+                        st.write(f"**Texto ordenado al:** {item.get('consolidated_at') or 'Sin dato'} | **Páginas indexadas:** {page_counts.get(item['id'], 0)}")
+                        if item.get("official_source_name"):
+                            st.write(f"**Fuente oficial:** {item['official_source_name']}")
                         if item.get("official_source_url"):
                             st.markdown(f"[Abrir fuente declarada]({item['official_source_url']})")
                         if st.button("Eliminar de la biblioteca", key=f"del_{item['id']}"):

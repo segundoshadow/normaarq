@@ -271,3 +271,61 @@ def save_normative_version(family_id, source_document_id, version_kind,
 
 def delete_normative_version(version_id):
     get_client().table("normative_versions").delete().eq("id", version_id).execute()
+
+
+
+def list_document_articles(document_id=None, query=None, limit=200):
+    """Devuelve artículos con documento de origen; solo registros cargados explícitamente."""
+    client = get_client()
+    request = client.table("document_articles").select(
+        "id,document_id,article_number,article_title,content,page_start,page_end,"
+        "extraction_method,extraction_status,verification_status,evidence_note,created_at,updated_at"
+    ).order("page_start").limit(max(1, min(int(limit), 500)))
+    if document_id:
+        request = request.eq("document_id", document_id)
+    rows = request.execute().data or []
+    if query:
+        needle = str(query).strip().casefold()
+        rows = [row for row in rows if needle in (
+            str(row.get("article_number", "")) + " " +
+            str(row.get("article_title") or "") + " " +
+            str(row.get("content") or "")
+        ).casefold()]
+    return rows
+
+
+def save_document_article(document_id, article_number, content, page_start, page_end,
+                          article_title=None, extraction_method="manual",
+                          extraction_status="pendiente",
+                          verification_status="sin_verificar", evidence_note=None):
+    """Guarda una unidad normativa con páginas y estado de revisión explícitos."""
+    if not document_id or not str(article_number).strip() or not str(content).strip():
+        raise ValueError("El documento, número de artículo y texto son obligatorios.")
+    start, end = int(page_start), int(page_end)
+    if start < 1 or end < start:
+        raise ValueError("El rango de páginas debe ser válido y comenzar en 1 o más.")
+    if extraction_method not in {"manual", "pdf_text_heuristic", "ocr", "import"}:
+        raise ValueError("Método de extracción no admitido.")
+    if extraction_status not in {"pendiente", "revisado", "rechazado"}:
+        raise ValueError("Estado de extracción no admitido.")
+    if verification_status not in {"sin_verificar", "verificado", "requiere_revision"}:
+        raise ValueError("Estado de verificación no admitido.")
+    payload = {
+        "document_id": document_id,
+        "article_number": str(article_number).strip(),
+        "article_title": article_title or None,
+        "content": str(content).strip(),
+        "page_start": start,
+        "page_end": end,
+        "extraction_method": extraction_method,
+        "extraction_status": extraction_status,
+        "verification_status": verification_status,
+        "evidence_note": evidence_note or None,
+    }
+    return get_client().table("document_articles").upsert(
+        payload, on_conflict="document_id,article_number"
+    ).execute().data
+
+
+def delete_document_article(article_id):
+    get_client().table("document_articles").delete().eq("id", article_id).execute()

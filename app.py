@@ -3,6 +3,7 @@ import sqlite3, pathlib, re, io
 from collections import Counter
 from datetime import date
 from pypdf import PdfReader
+from online_normative import search_official_sources
 
 st.set_page_config(page_title="NormaArq | Plataforma normativa", page_icon="⌂", layout="wide", initial_sidebar_state="expanded")
 
@@ -88,7 +89,7 @@ hr { border-color:#E3E9EC; }
 with st.sidebar:
     st.markdown('<div class="brand">NormaArq</div><div class="brand-sub">Plataforma normativa</div>', unsafe_allow_html=True)
     st.markdown(" ")
-    section = st.radio("ESPACIOS DE TRABAJO", ["Inicio", "Consulta normativa", "Biblioteca", "Análisis de proyecto", "Acerca de"], label_visibility="visible")
+    section = st.radio("ESPACIOS DE TRABAJO", ["Inicio", "Consulta normativa en línea", "Consulta documental", "Biblioteca", "Análisis de proyecto", "Acerca de"], label_visibility="visible")
     st.markdown("---")
     docs_n, pages_n, caba_n, pba_n = metrics()
     st.caption("BIBLIOTECA ACTUAL")
@@ -125,7 +126,36 @@ if section == "Inicio":
     st.info("La biblioteca todavía no incluye un corpus normativo precargado. Los documentos deben incorporarse y verificarse contra sus fuentes oficiales.")
     st.warning("IMPORTANTE: esta instancia continúa usando almacenamiento temporal de Streamlit. No cargues documentación crítica ni confidencial hasta configurar almacenamiento persistente.")
 
-elif section == "Consulta normativa":
+elif section == "Consulta normativa en línea":
+    page_header("FUENTES OFICIALES · BÚSQUEDA EN INTERNET", "Consulta normativa en línea", "Cada búsqueda consulta sitios oficiales de CABA y Provincia de Buenos Aires y recupera las páginas o PDF disponibles en ese momento.")
+    st.info("La búsqueda se realiza en cada consulta. El buscador externo ayuda a localizar documentos oficiales, pero no garantiza que todos los resultados estén indexados ni determina automáticamente la vigencia jurídica.")
+    jur = st.selectbox("Jurisdicción a consultar", ["Todas", "CABA", "Provincia de Buenos Aires"], key="online_jurisdiction")
+    q = st.text_area("¿Qué norma, tema o requisito necesitás investigar?", placeholder="Ej.: altura máxima y retiros para una parcela en CABA; artículo de la Ley 8912; usos permitidos...", height=110, key="online_query")
+    if st.button("Buscar en fuentes oficiales", type="primary", key="online_search"):
+        if not q.strip():
+            st.warning("Escribí una consulta.")
+        else:
+            with st.spinner("Consultando dominios oficiales y recuperando documentos..."):
+                outcome = search_official_sources(q, jur, max_results=8)
+            st.caption("Consulta ejecutada: " + outcome["searched_at"] + " · Dominios consultados: " + ", ".join(outcome["domains"]))
+            for err in outcome["errors"]: st.warning(err)
+            if not outcome["results"]: st.warning("No se recuperaron resultados. Probá con términos más concretos o consultá directamente los portales oficiales.")
+            for idx, item in enumerate(outcome["results"], start=1):
+                with st.expander(item["title"] + " · " + item["jurisdiction"] + " · " + item["content_type"], expanded=(idx == 1)):
+                    st.markdown("**Fuente oficial:** [" + item["url"] + "](" + item["url"] + ")")
+                    st.caption("Recuperado: " + item["retrieved_at"])
+                    if item.get("snippet"): st.write(item["snippet"])
+                    if item.get("excerpt"): st.text(item["excerpt"])
+                    if item.get("retrieval_error"): st.warning(item["retrieval_error"])
+            st.warning("CONTROL DE VIGENCIA: estos resultados son evidencia documental recuperada en línea, no una certificación de vigencia. Verificá modificatorias, derogaciones, texto ordenado, anexos y normativa municipal complementaria.")
+    st.markdown("#### Portales oficiales de referencia")
+    st.markdown("- [CABA · Códigos Urbanístico y de Edificación](https://buenosaires.gob.ar/jefatura-de-gabinete/gestion-y-desarrollo-urbano/codigo-urbanistico-y-de-edificacion)")
+    st.markdown("- [CABA · Boletín Oficial](https://boletinoficial.buenosaires.gob.ar/)")
+    st.markdown("- [Provincia de Buenos Aires · Sistema de Información Normativa](https://normas.gba.gob.ar/)")
+    st.markdown("- [Provincia de Buenos Aires · Boletín Oficial](https://boletinoficial.gba.gob.ar/)")
+    st.caption("Primera versión: recupera resultados y texto fuente; todavía no genera una interpretación jurídica con IA ni reconstruye automáticamente toda la cadena de modificatorias.")
+
+elif section == "Consulta documental":
     page_header("BÚSQUEDA DOCUMENTAL", "Consulta normativa", "Encontrá disposiciones y fragmentos en los PDF incorporados a la biblioteca.")
     a, b = st.columns([1, 2])
     with a:

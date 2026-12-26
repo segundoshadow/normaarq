@@ -44,5 +44,37 @@ class SearchPagesTests(unittest.TestCase):
         self.assertEqual(rpc.call_args.args[1]["max_results"], 1)
 
 
+class DocumentRelationsTests(unittest.TestCase):
+    @patch.object(storage, "get_client")
+    def test_relation_rejects_same_document(self, get_client):
+        with self.assertRaises(ValueError):
+            storage.save_document_relation("same", "same", "modifica")
+        get_client.assert_not_called()
+
+    @patch.object(storage, "get_client")
+    def test_relation_insert_persists_evidence(self, get_client):
+        client = Mock()
+        table = Mock()
+        response = Mock()
+        response.data = [{"id": 12}]
+        table.insert.return_value.execute.return_value = response
+        client.table.return_value = table
+        get_client.return_value = client
+
+        result = storage.save_document_relation(
+            "doc-a", "doc-b", "modifica", None, "https://oficial.gob.ar/norma", "nota"
+        )
+
+        self.assertEqual(result, response.data)
+        table.insert.assert_called_once_with({
+            "document_id": "doc-a",
+            "related_document_id": "doc-b",
+            "relation_type": "modifica",
+            "relation_date": None,
+            "evidence_url": "https://oficial.gob.ar/norma",
+            "notes": "nota",
+        })
+
+
 if __name__ == "__main__":
     unittest.main()

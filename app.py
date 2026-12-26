@@ -454,7 +454,7 @@ elif section == "Biblioteca":
                 backup_bytes, backup_info = create_backup_archive()
                 st.session_state["normaarq_backup_bytes"] = backup_bytes
                 st.session_state["normaarq_backup_name"] = "normaarq_backup_" + datetime.now().strftime("%Y%m%d_%H%M%S") + ".zip"
-                st.success(f"Respaldo preparado: {backup_info['documents']} documentos, {backup_info['pages']} páginas y {backup_info['relations']} relaciones.")
+                st.success(f"Respaldo preparado: {backup_info['documents']} documentos, {backup_info['pages']} páginas, {backup_info['articles']} artículos, {backup_info['families']} familias, {backup_info['versions']} versiones y {backup_info['relations']} relaciones.")
             except Exception as exc:
                 st.error(f"No se pudo generar el respaldo: {type(exc).__name__}: {exc}")
         if st.session_state.get("normaarq_backup_bytes"):

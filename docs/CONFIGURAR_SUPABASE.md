@@ -24,7 +24,7 @@ El esquema deja las tablas sin acceso para visitantes anónimos o usuarios final
 
 1. Abrir el panel de la app en https://share.streamlit.io/.
 2. Abrir el menú de la aplicación → Settings / Edit secrets.
-3. Cuando el código de integración esté incorporado, pegar los valores con esta estructura (reemplazar los ejemplos):
+3. El código de integración ya está en la rama `redisenio-v1`. Pegar los valores con esta estructura (reemplazar los ejemplos):
 
     [supabase]
     url = "https://TU-PROYECTO.supabase.co"
@@ -39,13 +39,12 @@ No pegar las credenciales en el chat, en Issues, en archivos del repositorio ni 
 
 ## 4. Qué falta para activar el servicio
 
-- Integrar el cliente Python de Supabase en la aplicación.
-- Implementar inicio de sesión administrativo antes de permitir altas, bajas o modificaciones.
-- Migrar las consultas y la indexación desde SQLite a PostgreSQL.
-- Guardar los PDF originales en el bucket privado y el texto extraído en document_pages.
+- Crear el proyecto Supabase y ejecutar `supabase/schema.sql`.
+- Configurar `url`, `secret_key` y `admin_password` en Streamlit Secrets.
 - Probar carga, búsqueda, eliminación y persistencia después de reiniciar Streamlit.
+- Incorporar límites de tamaño, backups y una política de recuperación antes de usarlo como repositorio crítico.
 
-Hasta completar esos pasos, la aplicación sigue usando su almacenamiento temporal anterior. No cargar todavía documentos únicos ni material confidencial.
+La rama de prueba ya utiliza PostgreSQL para los metadatos y páginas, y el bucket privado para los PDF. Hasta completar la configuración y las pruebas reales de extremo a extremo, no cargar documentación única ni material confidencial.
 
 ## Fuentes oficiales de implementación
 

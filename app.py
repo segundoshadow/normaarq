@@ -123,11 +123,12 @@ if section == "Inicio":
         st.markdown('<div class="section-card"><h3>⌂ &nbsp; Proyecto</h3><p>Calculá relaciones preliminares entre parcela y superficies proyectadas.</p></div>', unsafe_allow_html=True)
         st.button("Analizar proyecto", use_container_width=True, key="home_project", on_click=lambda: st.session_state.update({"workspace_nav": "Análisis de proyecto"}))
     st.markdown(" ")
+    st.markdown("### Empezá en tres pasos")
+    st.markdown("1. **Buscá** por tema, palabra clave o número de artículo.  2. **Abrí** el resultado que te interese.  3. **Contrastá** el texto con la fuente oficial enlazada.")
     if docs_n:
-        st.info(f"Corpus inicial disponible: {docs_n} documentos y {pages_n} páginas indexadas. La biblioteca incluye fuentes PDF y HTML; los textos y su vigencia deben contrastarse con las publicaciones oficiales antes de utilizarlos profesionalmente.")
+        st.caption(f"Biblioteca disponible: {docs_n} documentos · {pages_n} páginas indexadas. Cobertura inicial: CABA y Provincia de Buenos Aires.")
     else:
-        st.info("La biblioteca todavía no tiene documentos incorporados. El administrador puede cargar fuentes PDF y HTML desde Biblioteca.")
-    st.info("La biblioteca persistente utiliza Supabase: los PDF se guardan en un bucket privado y sus datos y páginas se almacenan en PostgreSQL.")
+        st.info("La biblioteca todavía no tiene documentos incorporados.")
 
 elif section == "Fuentes oficiales":
     page_header("REPOSITORIO DE REFERENCIA", "Fuentes oficiales", "Directorio curado de portales públicos para localizar, contrastar y documentar normativa de CABA y Provincia de Buenos Aires.")
@@ -210,7 +211,7 @@ elif section == "Consulta documental":
                 unit = "artículos" if search_scope == "Artículos registrados" else "páginas"
                 st.success(f"{len(results)} {unit} relevantes encontrados.")
                 export = [f"NormaArq | Consulta: {query}", f"Jurisdicción: {jurisdiction}", f"Alcance: {search_scope}", ""]
-                for item in results:
+                for idx, item in enumerate(results, start=1):
                     doc_label = item.get("norm_number") or item["filename"]
                     excerpt = (item.get("content") or "").strip()[:4000]
                     if search_scope == "Artículos registrados":
@@ -218,7 +219,7 @@ elif section == "Consulta documental":
                         citation = f"{item.get('norm_type') or 'Norma'} {doc_label} · Art. {item['article_number']} · {item['jurisdiction']} · {locator}"
                     else:
                         citation = f"{item['norm_type']} {doc_label} · {item['jurisdiction']} · página {item['page_number']}"
-                    with st.expander(citation, expanded=True):
+                    with st.expander(citation, expanded=(idx == 1)):
                         details = [item["filename"], item.get("municipality") or item["jurisdiction"]]
                         if search_scope == "Artículos registrados":
                             details.extend(["Extracción: " + item.get("extraction_status", "pendiente"), "Verificación: " + item.get("verification_status", "sin_verificar")])
@@ -235,7 +236,7 @@ elif section == "Consulta documental":
                             st.warning("Este documento no tiene una URL de fuente oficial catalogada.")
                     export.extend([citation, "Archivo: " + item["filename"], excerpt, ""])
                 st.download_button("Exportar resultados (.txt)", "\n".join(export), "consulta_normaarq.txt")
-    st.caption("La búsqueda combina texto completo en español y coincidencia directa de número de artículo (por ejemplo, 52 bis). Los resultados conservan documento, ubicación y fuente catalogada; no interpreta jurídicamente el texto ni confirma vigencia.")
+    st.caption("Consejo: para un número como «52 bis», elegí «Artículos registrados». Para buscar un tema o concepto, elegí «Páginas de documentos». Contrastá siempre el resultado con la fuente oficial.")
 
 elif section == "Biblioteca":
     if not st.session_state.get("admin_authenticated"):

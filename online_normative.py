@@ -110,6 +110,40 @@ def _ddg_html_search(query: str, domain: str, session: requests.Session) -> list
     return found
 
 
+def _query_variants(query: str) -> list[str]:
+    """Genera consultas equivalentes para tolerar formato, puntuación y escritura."""
+    import re
+    import unicodedata
+
+    raw = " ".join((query or "").split())
+    if not raw:
+        return []
+    variants = [raw]
+
+    # La puntuación y los guiones suelen alterar la indexación de citas normativas.
+    plain = re.sub(r"[–—‐‑-]+", " ", raw)
+    plain = re.sub(r"[^\\w/]+", " ", plain, flags=re.UNICODE)
+    plain = " ".join(plain.split())
+    if plain and plain.casefold() not in {v.casefold() for v in variants}:
+        variants.append(plain)
+
+    # Para referencias del tipo 8912/77, probar también el número aislado
+    # y el año completo: muchos portales no indexan el formato abreviado.
+    references = re.findall(r"(?<!\\d)(\\d{3,6})\\s*/\\s*(\\d{2,4})(?!\\d)", raw)
+    for number, year in references:
+        full_year = ("19" + year) if len(year) == 2 else year
+        for candidate in (f"{number}/{year}", number, f"{number} {full_year}"):
+            if candidate.casefold() not in {v.casefold() for v in variants}:
+                variants.append(candidate)
+
+    # Búsqueda sin acentos y en minúsculas como respaldo para índices inconsistentes.
+    folded = unicodedata.normalize("NFKD", plain or raw)
+    folded = "".join(ch for ch in folded if not unicodedata.combining(ch)).casefold()
+    if folded and folded.casefold() not in {v.casefold() for v in variants}:
+        variants.append(folded)
+    return variants[:5]
+
+
 def _search_domain(query: str, domain: str, session: requests.Session) -> tuple[list[dict], list[str]]:
     found, diagnostics = [], []
     seen = set()
@@ -117,18 +151,31 @@ def _search_domain(query: str, domain: str, session: requests.Session) -> tuple[
         ("Bing RSS", _bing_rss_search),
         ("DuckDuckGo", _ddg_html_search),
     )
+    variants = _query_variants(query)
     for provider_name, search_fn in providers:
-        try:
-            items = search_fn(query, domain, session)
-            for item in items:
-                if item["url"] not in seen:
-                    seen.add(item["url"])
-                    found.append(item)
-            diagnostics.append(f"{domain} · {provider_name}: {len(items)} resultado(s)")
-        except requests.RequestException as exc:
-            diagnostics.append(f"{domain} · {provider_name}: error de conexión ({type(exc).__name__})")
-        except (ET.ParseError, RuntimeError, ValueError) as exc:
-            diagnostics.append(f"{domain} · {provider_name}: {str(exc) or type(exc).__name__}")
+        provider_count = 0
+        provider_errors = []
+        for variant in variants:
+            try:
+                items = search_fn(variant, domain, session)
+                for item in items:
+                    if item["url"] not in seen:
+                        seen.add(item["url"])
+                        found.append(item)
+                        provider_count += 1
+                if len(found) >= MAX_RESULTS_PER_DOMAIN:
+                    break
+            except requests.RequestException as exc:
+                provider_errors.append(f"error de conexión ({type(exc).__name__})")
+            except (ET.ParseError, RuntimeError, ValueError) as exc:
+                provider_errors.append(str(exc) or type(exc).__name__)
+        if provider_errors and provider_count == 0:
+            diagnostics.append(f"{domain} · {provider_name}: " + "; ".join(dict.fromkeys(provider_errors)))
+        else:
+            diagnostics.append(
+                f"{domain} · {provider_name}: {provider_count} resultado(s) "
+                f"en {len(variants)} formato(s) de consulta"
+            )
         if len(found) >= MAX_RESULTS_PER_DOMAIN:
             break
     return found[:MAX_RESULTS_PER_DOMAIN], diagnostics

@@ -31,6 +31,27 @@ def _official_host(url: str, jurisdiction: str) -> bool:
                for domain in OFFICIAL_DOMAINS.get(jurisdiction, []))
 
 
+def _decode_html(body: bytes, declared_encoding: str | None) -> str:
+    """Prefiere la decodificación que preserve encabezados y evite mojibake."""
+    candidates = []
+    for encoding in (declared_encoding, "utf-8", "windows-1252", "iso-8859-1"):
+        if not encoding:
+            continue
+        try:
+            decoded = body.decode(encoding)
+        except (UnicodeDecodeError, LookupError):
+            continue
+        if decoded not in candidates:
+            candidates.append(decoded)
+    if not candidates:
+        return body.decode("utf-8", errors="replace")
+    def score(decoded):
+        lines = BeautifulSoup(decoded, "html.parser").get_text("\\n").splitlines()
+        headings = sum(bool(ARTICLE_RE.match(line)) for line in lines)
+        return (headings, -decoded.count("�"), -decoded.count("Ã"), -decoded.count("Â"))
+    return max(candidates, key=score)
+
+
 def download_official_html(url: str, jurisdiction: str, session=None,
                            max_bytes: int = 8 * 1024 * 1024):
     """Descarga HTML oficial, validando cada redirección y el tamaño."""
@@ -54,7 +75,7 @@ def download_official_html(url: str, jurisdiction: str, session=None,
             raise OfficialHtmlImportError("El HTML supera el límite de descarga de 8 MiB.")
         if "html" not in content_type and b"<html" not in body[:2048].lower() and b"<!doctype html" not in body[:2048].lower():
             raise OfficialHtmlImportError("La URL no devolvió un documento HTML.")
-        return body.decode(response.encoding or "utf-8", errors="replace"), current
+        return _decode_html(body, response.encoding), current
     raise OfficialHtmlImportError("La fuente realizó demasiadas redirecciones.")
 
 

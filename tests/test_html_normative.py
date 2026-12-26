@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import Mock
 
 from html_normative import (
-    OfficialHtmlImportError, download_official_html, parse_article_units,
+    OfficialHtmlImportError, download_official_html, parse_article_units, validate_article_sequence,
 )
 
 
@@ -27,6 +27,13 @@ class ParseArticleUnitsTests(unittest.TestCase):
     def test_supports_bis_articles(self):
         result = parse_article_units("<p>ARTÍCULO 7 bis.- Texto agregado.</p><p>ARTÍCULO 8.- Siguiente.</p>")
         self.assertEqual([item["article_number"] for item in result], ["7 bis", "8"])
+
+    def test_sequence_preserves_bis_and_rejects_missing_or_duplicate(self):
+        units = [{"article_number": n} for n in ("1", "2", "2 bis", "3")]
+        validate_article_sequence(units, 3, required=("2 bis",))
+        for invalid in (units[:2], units + [units[-1]]):
+            with self.assertRaises(OfficialHtmlImportError):
+                validate_article_sequence(invalid, 3, required=("2 bis",))
 
     def test_ignores_non_article_text(self):
         self.assertEqual(parse_article_units("<h1>Norma</h1><p>Texto general</p>"), [])

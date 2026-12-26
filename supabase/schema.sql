@@ -320,6 +320,13 @@ as $$
     d.filename asc, a.article_number asc
   limit greatest(1, least(coalesce(max_results, 20), 50));
 $$;
+-- Búsqueda de artículos con coincidencia directa por número y sufijo (migración 007).
+-- NormaArq · Migración 007: coincidencia exacta por número de artículo.
+-- Permite localizar artículos como "52 bis" aunque PostgreSQL no los recupere
+-- correctamente mediante el analizador de texto completo en español.
+
+drop function if exists public.search_document_articles(text, text, integer);
+
 create function public.search_document_articles(
   search_query text,
   filter_jurisdiction text default 'Todas',
@@ -374,4 +381,3 @@ $$;
 
 revoke all on function public.search_document_articles(text, text, integer) from public, anon, authenticated;
 grant execute on function public.search_document_articles(text, text, integer) to service_role;
-

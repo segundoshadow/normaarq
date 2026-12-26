@@ -1,0 +1,103 @@
+"""Supabase persistence layer for NormaArq. Backend credentials stay in Streamlit secrets."""
+from __future__ import annotations
+
+import hashlib
+import re
+from datetime import date
+from pathlib import Path
+
+import streamlit as st
+from supabase import create_client
+
+
+def get_client():
+    cfg = st.secrets.get("supabase", {})
+    url = cfg.get("url")
+    key = cfg.get("secret_key")
+    if not url or not key:
+        raise RuntimeError(
+            "Supabase no está configurado. Añadí [supabase].url y "
+            "[supabase].secret_key en los secretos de Streamlit."
+        )
+    return create_client(url, key)
+
+
+def list_documents():
+    client = get_client()
+    docs = client.table("documents").select(
+        "id,filename,jurisdiction,norm_type,norm_number,sanction_date,status,official_source_url,storage_path"
+    ).order("jurisdiction").order("filename").execute().data or []
+    counts = {}
+    for row in client.table("document_pages").select("document_id").execute().data or []:
+        counts[row["document_id"]] = counts.get(row["document_id"], 0) + 1
+    return docs, counts
+
+
+def metrics():
+    docs, counts = list_documents()
+    return (
+        len(docs),
+        sum(counts.values()),
+        sum(1 for d in docs if d["jurisdiction"] == "CABA"),
+        sum(1 for d in docs if d["jurisdiction"] == "Provincia de Buenos Aires"),
+    )
+
+
+def all_pages():
+    client = get_client()
+    docs = client.table("documents").select("id,filename,jurisdiction").execute().data or []
+    names = {d["id"]: (d["filename"], d["jurisdiction"]) for d in docs}
+    rows = client.table("document_pages").select("document_id,page_number,content").execute().data or []
+    return [
+        (names[r["document_id"]][0], names[r["document_id"]][1], r["page_number"], r["content"])
+        for r in rows if r["document_id"] in names
+    ]
+
+
+def save_document(filename, jurisdiction, norm_type, number, sanction_date,
+                  status, source_url, notes, pdf_bytes, pages):
+    client = get_client()
+    digest = hashlib.sha256(pdf_bytes).hexdigest()
+    existing = client.table("documents").select("id,filename").eq("sha256", digest).limit(1).execute().data
+    if existing:
+        return False, "El mismo PDF ya está incorporado como " + existing[0]["filename"]
+
+    safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", Path(filename).name).strip("._") or "documento.pdf"
+    storage_path = digest[:2] + "/" + digest + ".pdf"
+    client.storage.from_("normaarq-pdfs").upload(
+        storage_path, pdf_bytes,
+        {"content-type": "application/pdf", "upsert": "false"},
+    )
+    try:
+        doc = client.table("documents").insert({
+            "filename": safe_name,
+            "sha256": digest,
+            "jurisdiction": jurisdiction,
+            "norm_type": norm_type,
+            "norm_number": number or None,
+            "sanction_date": str(sanction_date) if sanction_date else None,
+            "status": status,
+            "official_source_url": source_url or None,
+            "notes": notes or None,
+            "storage_path": storage_path,
+        }).execute().data[0]
+        rows = [{
+            "document_id": doc["id"],
+            "page_number": page_number,
+            "content": content,
+        } for page_number, content in pages]
+        for start in range(0, len(rows), 250):
+            client.table("document_pages").insert(rows[start:start + 250]).execute()
+    except Exception:
+        client.storage.from_("normaarq-pdfs").remove([storage_path])
+        raise
+    return True, safe_name
+
+
+def delete_document(filename):
+    client = get_client()
+    docs = client.table("documents").select("id,storage_path").eq("filename", filename).execute().data or []
+    for doc in docs:
+        client.table("documents").delete().eq("id", doc["id"]).execute()
+        if doc.get("storage_path"):
+            client.storage.from_("normaarq-pdfs").remove([doc["storage_path"]])

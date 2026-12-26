@@ -1,0 +1,48 @@
+import unittest
+from unittest.mock import Mock, patch
+
+import storage
+
+
+class SearchPagesTests(unittest.TestCase):
+    @patch.object(storage, "get_client")
+    def test_search_calls_postgres_rpc_with_bounded_limit(self, get_client):
+        response = Mock()
+        response.data = [{"filename": "codigo.pdf", "page_number": 3}]
+        rpc = Mock()
+        rpc.return_value.execute.return_value = response
+        client = Mock()
+        client.rpc = rpc
+        get_client.return_value = client
+
+        results = storage.search_pages("altura máxima", "CABA", 100)
+
+        self.assertEqual(results, response.data)
+        rpc.assert_called_once_with("search_document_pages", {
+            "search_query": "altura máxima",
+            "filter_jurisdiction": "CABA",
+            "max_results": 50,
+        })
+
+    @patch.object(storage, "get_client")
+    def test_short_query_returns_empty_without_database_call(self, get_client):
+        self.assertEqual(storage.search_pages(" ", "Todas", 8), [])
+        get_client.assert_not_called()
+
+    @patch.object(storage, "get_client")
+    def test_limit_is_at_least_one(self, get_client):
+        response = Mock()
+        response.data = []
+        rpc = Mock()
+        rpc.return_value.execute.return_value = response
+        client = Mock()
+        client.rpc = rpc
+        get_client.return_value = client
+
+        storage.search_pages("retiros", "Todas", 0)
+
+        self.assertEqual(rpc.call_args.args[1]["max_results"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

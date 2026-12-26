@@ -42,10 +42,22 @@ alter table public.document_pages enable row level security;
 revoke all on public.documents from anon, authenticated;
 revoke all on public.document_pages from anon, authenticated;
 
+-- Acceso del backend. La clave service_role / sb_secret_ se guarda solo
+-- en Streamlit Secrets y nunca se expone al navegador.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.documents to service_role;
+grant select, insert, update, delete on public.document_pages to service_role;
+grant usage, select on sequence public.document_pages_id_seq to service_role;
+
 -- Bucket privado para conservar los PDF originales.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('normaarq-pdfs', 'normaarq-pdfs', false, 52428800, array['application/pdf'])
 on conflict (id) do nothing;
+
+-- Permisos de backend para operar sobre el bucket privado.
+grant usage on schema storage to service_role;
+grant select on storage.buckets to service_role;
+grant select, insert, update, delete on storage.objects to service_role;
 
 -- No crear políticas para anon/authenticated. El backend usa credencial secreta
 -- guardada exclusivamente en Streamlit Secrets; nunca en GitHub.

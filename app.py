@@ -145,8 +145,12 @@ elif section == "Consulta normativa en línea":
             for err in outcome["errors"]:
                 st.warning(err)
             if not outcome["results"]:
-                st.error("La búsqueda no pudo localizar enlaces oficiales en esta consulta. No equivale a confirmar que la norma o el documento no existan.")
-                st.info("Reintentá más tarde o consultá los portales oficiales. El diagnóstico anterior permite distinguir problemas del proveedor y falta de resultados indexados.")
+                if outcome.get("search_failed"):
+                    st.error("La búsqueda no pudo completarse por fallas de los proveedores. Esto no equivale a ausencia de resultados ni demuestra que la norma no exista.")
+                    st.info("Reintentá más tarde o consultá directamente los portales oficiales.")
+                else:
+                    st.warning("No se encontraron coincidencias en los buscadores consultados. Esto no demuestra que la norma no exista ni que no esté publicada.")
+                    st.info("Probá con términos alternativos o verificá directamente los portales oficiales.")
             for idx, item in enumerate(outcome["results"], start=1):
                 with st.expander(item["title"] + " · " + item["jurisdiction"] + " · " + item["content_type"], expanded=(idx == 1)):
                     st.markdown("**Fuente oficial:** [" + item["url"] + "](" + item["url"] + ")")

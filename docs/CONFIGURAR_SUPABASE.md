@@ -89,3 +89,8 @@ Estas pruebas validan el circuito básico de persistencia, no constituyen todav�
 - Supabase API keys: https://supabase.com/docs/guides/getting-started/api-keys
 - Supabase Storage access control: https://supabase.com/docs/guides/storage/security/access-control
 - Supabase pricing: https://supabase.com/pricing
+
+
+## Relaciones entre normas
+
+En la Biblioteca normativa, la sección **Relaciones entre normas** permite vincular dos documentos y clasificar el vínculo (modifica, deroga, reglamenta, texto ordenado, complementa o relacionada). Se puede guardar fecha, URL de evidencia y observaciones. Las relaciones no se infieren: deben respaldarse con una fuente documental. La eliminación de una relación no elimina ninguno de los documentos vinculados.

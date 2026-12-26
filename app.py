@@ -1,151 +1,286 @@
-
 import streamlit as st
 import sqlite3, pathlib, re, io
 from collections import Counter
+from datetime import date
 from pypdf import PdfReader
 
-st.set_page_config(page_title="NormaArq", page_icon="🏛️", layout="wide")
-DB = pathlib.Path("/tmp/normaarq.db")
+st.set_page_config(page_title="NormaArq | Plataforma normativa", page_icon="⌂", layout="wide", initial_sidebar_state="expanded")
 
-def connect():
+DB = pathlib.Path("/tmp/normaarq.db")
+NAVY = "#172B3A"
+TEAL = "#2D7180"
+
+def db():
     c = sqlite3.connect(DB)
     c.execute("""CREATE TABLE IF NOT EXISTS pages
-                 (doc TEXT, jurisdiction TEXT, page INTEGER, content TEXT,
-                  PRIMARY KEY(doc,page))""")
+        (doc TEXT, jurisdiction TEXT, page INTEGER, content TEXT, PRIMARY KEY(doc,page))""")
+    c.execute("""CREATE TABLE IF NOT EXISTS documents
+        (doc TEXT PRIMARY KEY, jurisdiction TEXT, norm_type TEXT, number TEXT,
+         sanction_date TEXT, status TEXT, source_url TEXT, notes TEXT)""")
+    c.commit()
     return c
 
-def words(s):
+def tokens(s):
     return re.findall(r"[a-záéíóúñü0-9]+", s.lower())
 
 STOP = set("el la los las de del al y o en para por con un una que es se me tengo cual cuál cuanto cuánto cómo como qué si mi su son a e i u".split())
 
-def search(query, jurisdiction, limit):
-    tokens = [w for w in words(query) if w not in STOP and len(w) > 2]
-    if not tokens:
+def find_pages(query, jurisdiction, limit):
+    terms = [w for w in tokens(query) if w not in STOP and len(w) > 2]
+    if not terms:
         return []
-    with connect() as c:
+    with db() as c:
         rows = c.execute("SELECT doc,jurisdiction,page,content FROM pages").fetchall()
     ranked = []
     for doc, jur, page, content in rows:
         if jurisdiction != "Todas" and jur != jurisdiction:
             continue
-        counts = Counter(words(content))
-        score = sum(min(counts[t], 4) for t in set(tokens))
+        counts = Counter(tokens(content))
+        score = sum(min(counts[t], 4) for t in set(terms))
         if score:
             ranked.append((score, doc, jur, page, content))
     return sorted(ranked, key=lambda x: (x[0], x[1], x[3]), reverse=True)[:limit]
 
-st.title("🏛️ NormaArq")
-st.caption("Asistente documental para normativa urbanística y de edificación · Prototipo gratuito")
+def metrics():
+    with db() as c:
+        docs = c.execute("SELECT COUNT(*) FROM documents").fetchone()[0]
+        pages = c.execute("SELECT COUNT(*) FROM pages").fetchone()[0]
+        caba = c.execute("SELECT COUNT(*) FROM documents WHERE jurisdiction='CABA'").fetchone()[0]
+        pba = c.execute("SELECT COUNT(*) FROM documents WHERE jurisdiction='Provincia de Buenos Aires'").fetchone()[0]
+    return docs, pages, caba, pba
+
+def page_header(kicker, heading, intro):
+    st.markdown(f'<div class="kicker">{kicker}</div><h1 class="page-title">{heading}</h1><p class="page-intro">{intro}</p>', unsafe_allow_html=True)
+
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
+:root { --ink:#172B3A; --muted:#687985; --line:#E3E9EC; --teal:#2D7180; --paper:#F5F7F8; }
+html, body, [class*="css"] { font-family:'DM Sans',sans-serif; }
+.stApp { background:#F5F7F8; color:var(--ink); }
+[data-testid="stSidebar"] { background:#172B3A; }
+[data-testid="stSidebar"] * { color:#F4F7F8 !important; }
+[data-testid="stSidebar"] [data-testid="stRadio"] label { padding:8px 10px; border-radius:8px; }
+[data-testid="stSidebar"] [data-testid="stRadio"] label:hover { background:#294252; }
+.brand { font-family:Manrope,sans-serif; font-size:25px; font-weight:800; letter-spacing:-1px; color:white; padding:12px 0 0; }
+.brand-sub { color:#AFC1CA; font-size:11px; letter-spacing:1.5px; text-transform:uppercase; margin:0 0 26px; }
+.kicker { color:#2D7180; font-size:11px; font-weight:700; letter-spacing:1.8px; text-transform:uppercase; margin:4px 0 8px; }
+.page-title { font-family:Manrope,sans-serif; font-size:32px; font-weight:800; letter-spacing:-1.2px; color:#172B3A; margin:0; }
+.page-intro { color:#687985; font-size:15px; margin:7px 0 22px; }
+.hero { background:linear-gradient(115deg,#172B3A 0%,#24495A 100%); border-radius:18px; padding:30px 32px; color:white; margin:4px 0 22px; }
+.hero h2 { font-family:Manrope,sans-serif; color:white; font-size:28px; margin:0 0 8px; letter-spacing:-.8px; }
+.hero p { color:#D3E0E5; font-size:14px; max-width:760px; margin:0; }
+.eyebrow { color:#A9D2D7; text-transform:uppercase; letter-spacing:1.8px; font-size:10px; font-weight:700; margin-bottom:10px; }
+.metric-card { background:white; border:1px solid #E3E9EC; border-radius:13px; padding:17px 18px; min-height:100px; }
+.metric-label { color:#687985; font-size:12px; font-weight:600; }
+.metric-value { color:#172B3A; font-family:Manrope,sans-serif; font-size:27px; font-weight:800; margin-top:3px; }
+.section-card { background:white; border:1px solid #E3E9EC; border-radius:14px; padding:20px; min-height:135px; }
+.section-card h3 { font-family:Manrope,sans-serif; color:#172B3A; font-size:16px; margin:0 0 7px; }
+.section-card p { color:#687985; font-size:13px; margin:0; }
+.small-note { color:#74838C; font-size:11px; }
+div[data-testid="stButton"] button[kind="primary"] { background:#2D7180; border:0; }
+div[data-testid="stButton"] button { border-radius:8px; }
+div[data-testid="stTextInput"] input, div[data-testid="stTextArea"] textarea { border-radius:8px; }
+hr { border-color:#E3E9EC; }
+</style>
+""", unsafe_allow_html=True)
 
 with st.sidebar:
-    st.header("Navegación")
-    section = st.radio("Secciones", ["Consulta normativa", "Biblioteca documental", "Ficha de proyecto", "Acerca del prototipo"])
-    with connect() as c:
-        count_docs = c.execute("SELECT COUNT(DISTINCT doc) FROM pages").fetchone()[0]
-        count_pages = c.execute("SELECT COUNT(*) FROM pages").fetchone()[0]
-    st.metric("Documentos cargados", count_docs)
-    st.metric("Páginas indexadas", count_pages)
-    st.info("Prototipo en alojamiento gratuito. Los archivos cargados pueden perderse al reiniciar la aplicación; conservá siempre los PDF originales.")
+    st.markdown('<div class="brand">NormaArq</div><div class="brand-sub">Plataforma normativa</div>', unsafe_allow_html=True)
+    st.markdown(" ")
+    section = st.radio("ESPACIOS DE TRABAJO", ["Inicio", "Consulta normativa", "Biblioteca", "Análisis de proyecto", "Acerca de"], label_visibility="visible")
+    st.markdown("---")
+    docs_n, pages_n, caba_n, pba_n = metrics()
+    st.caption("BIBLIOTECA ACTUAL")
+    st.markdown(f"**{docs_n}** documentos · **{pages_n}** páginas")
+    st.caption("Cobertura inicial: CABA y Provincia de Buenos Aires")
+    st.markdown("---")
+    st.markdown('<div class="small-note">NormaArq · Herramienta de apoyo profesional</div>', unsafe_allow_html=True)
 
-if section == "Consulta normativa":
-    st.subheader("Consulta normativa")
-    st.write("Buscá conceptos, requisitos o términos dentro de los documentos que hayas cargado.")
-    jurisdiction = st.selectbox("Jurisdicción", ["Todas", "CABA", "Provincia de Buenos Aires", "Otra"])
-    query = st.text_area("Consulta", placeholder="Ej.: iluminación y ventilación de locales de primera clase")
-    limit = st.slider("Resultados", 3, 20, 8)
-    if st.button("Buscar en la biblioteca", type="primary"):
+st.markdown('<div class="small-note">ARGENTINA &nbsp; / &nbsp; CABA + PROVINCIA DE BUENOS AIRES</div>', unsafe_allow_html=True)
+
+if section == "Inicio":
+    st.markdown("""
+    <div class="hero">
+      <div class="eyebrow">Investigación normativa · Arquitectura · Urbanismo</div>
+      <h2>La normativa, ordenada para proyectar mejor.</h2>
+      <p>Un espacio de trabajo para consultar códigos, organizar fuentes oficiales y analizar requisitos urbanísticos y edilicios. Cada conclusión deberá poder rastrearse hasta su documento de origen.</p>
+    </div>
+    """, unsafe_allow_html=True)
+    docs_n, pages_n, caba_n, pba_n = metrics()
+    cols = st.columns(4)
+    for col, label, value in zip(cols, ["Documentos", "Páginas indexadas", "Normas CABA", "Normas PBA"], [docs_n, pages_n, caba_n, pba_n]):
+        with col:
+            st.markdown(f'<div class="metric-card"><div class="metric-label">{label}</div><div class="metric-value">{value}</div></div>', unsafe_allow_html=True)
+    st.markdown(" ")
+    st.markdown("### Herramientas")
+    cards = st.columns(3)
+    with cards[0]:
+        st.markdown('<div class="section-card"><h3>⌕ &nbsp; Consulta normativa</h3><p>Buscá conceptos dentro de los documentos incorporados y localizá las páginas relevantes.</p></div>', unsafe_allow_html=True)
+    with cards[1]:
+        st.markdown('<div class="section-card"><h3>▤ &nbsp; Biblioteca documental</h3><p>Catalogá normas por jurisdicción, tipo, número, fecha y estado de vigencia declarado.</p></div>', unsafe_allow_html=True)
+    with cards[2]:
+        st.markdown('<div class="section-card"><h3>⌂ &nbsp; Análisis de proyecto</h3><p>Organizá datos parcelarios, superficies y observaciones para una revisión preliminar.</p></div>', unsafe_allow_html=True)
+    st.markdown(" ")
+    st.info("La biblioteca todavía no incluye un corpus normativo precargado. Los documentos deben incorporarse y verificarse contra sus fuentes oficiales.")
+    st.warning("IMPORTANTE: esta instancia continúa usando almacenamiento temporal de Streamlit. No cargues documentación crítica ni confidencial hasta configurar almacenamiento persistente.")
+
+elif section == "Consulta normativa":
+    page_header("BÚSQUEDA DOCUMENTAL", "Consulta normativa", "Encontrá disposiciones y fragmentos en los PDF incorporados a la biblioteca.")
+    a, b = st.columns([1, 2])
+    with a:
+        jurisdiction = st.selectbox("Jurisdicción", ["Todas", "CABA", "Provincia de Buenos Aires", "Otra"])
+        limit = st.slider("Cantidad de resultados", 3, 20, 8)
+    with b:
+        query = st.text_area("¿Qué necesitás consultar?", placeholder="Ej.: condiciones de iluminación y ventilación de locales de primera clase", height=100)
+    if st.button("Buscar en la biblioteca", type="primary", use_container_width=False):
         if not query.strip():
-            st.warning("Escribí una consulta.")
+            st.warning("Escribí una consulta para comenzar.")
         else:
-            results = search(query, jurisdiction, limit)
+            results = find_pages(query, jurisdiction, limit)
             if not results:
-                st.warning("No se encontraron coincidencias. Probá con otros términos o cargá los documentos correspondientes.")
+                st.warning("No se encontraron coincidencias. Revisá los términos o incorporá los documentos correspondientes.")
             else:
-                st.success(f"Se encontraron {len(results)} páginas con coincidencias.")
-                report = ["NORMAARQ — RESULTADOS DE BÚSQUEDA", f"Consulta: {query}", f"Jurisdicción: {jurisdiction}", ""]
+                st.success(f"{len(results)} páginas relevantes encontradas.")
+                export = [f"NormaArq | Consulta: {query}", f"Jurisdicción: {jurisdiction}", ""]
                 for score, doc, jur, page, content in results:
-                    tokens = [w for w in words(query) if w not in STOP and len(w) > 2]
                     lines = content.splitlines()
-                    matches = [i for i, line in enumerate(lines) if any(t in words(line) for t in tokens)]
+                    terms = [w for w in tokens(query) if w not in STOP and len(w) > 2]
+                    matches = [i for i, line in enumerate(lines) if any(t in tokens(line) for t in terms)]
                     idx = matches[0] if matches else 0
                     excerpt = "\n".join(lines[max(0, idx-3):idx+14]).strip()[:4000]
-                    with st.expander(f"{doc} · página {page}", expanded=True):
-                        st.caption(f"{jur} · relevancia textual: {score}")
-                        st.text(excerpt or "(La página no contiene texto extraíble.)")
-                    report.extend([f"{doc} · página {page}", excerpt, ""])
-                st.download_button("Exportar resultados (.txt)", "\n".join(report), "resultados_normaarq.txt")
-    st.divider()
-    st.caption("La búsqueda es textual: no interpreta la normativa ni determina por sí sola la vigencia de los artículos.")
+                    with st.expander(f"{doc}  ·  página {page}", expanded=True):
+                        st.caption(f"{jur} · coincidencia textual: {score}")
+                        st.text(excerpt or "(Sin texto extraíble)")
+                    export.extend([f"{doc} · página {page}", excerpt, ""])
+                st.download_button("Exportar resultados (.txt)", "\n".join(export), "consulta_normaarq.txt")
+    st.caption("La búsqueda actual compara términos. No interpreta jurídicamente el texto, no confirma vigencia y puede omitir sinónimos o remisiones.")
 
-elif section == "Biblioteca documental":
-    st.subheader("Biblioteca normativa")
-    st.write("Cargá PDF con texto seleccionable. Los PDF escaneados necesitarán OCR, que todavía no está incluido.")
-    jurisdiction = st.selectbox("Jurisdicción del documento", ["CABA", "Provincia de Buenos Aires", "Otra"])
-    uploads = st.file_uploader("Seleccionar documentos PDF", type=["pdf"], accept_multiple_files=True)
-    if st.button("Procesar e indexar PDF", type="primary"):
+elif section == "Biblioteca":
+    page_header("FUENTES Y DOCUMENTACIÓN", "Biblioteca normativa", "Incorporá documentos y registrá sus datos de identificación y procedencia.")
+    st.warning("Almacenamiento temporal activo: la biblioteca puede perderse cuando la instancia se reinicie. La solución persistente es una tarea prioritaria antes del uso profesional.")
+    with st.form("upload_form", clear_on_submit=True):
+        left, right = st.columns(2)
+        with left:
+            jurisdiction = st.selectbox("Jurisdicción", ["CABA", "Provincia de Buenos Aires", "Otra"])
+            norm_type = st.selectbox("Tipo de documento", ["Código", "Ley", "Decreto", "Resolución", "Disposición", "Anexo", "Ordenanza", "Otro"])
+            number = st.text_input("Número / identificación", placeholder="Ej.: Ley 6099 / Decreto ...")
+            sanction_date = st.date_input("Fecha de sanción o publicación", value=None)
+        with right:
+            status = st.selectbox("Estado de vigencia (declarado)", ["Sin verificar", "Vigente", "Modificada", "Derogada", "Texto ordenado"])
+            source_url = st.text_input("URL de fuente oficial", placeholder="https://...")
+            notes = st.text_area("Notas de catalogación", placeholder="Modificatorias, alcance, observaciones...")
+        uploads = st.file_uploader("Archivo PDF", type=["pdf"], accept_multiple_files=True)
+        submitted = st.form_submit_button("Procesar e incorporar documentos", type="primary")
+    if submitted:
         if not uploads:
-            st.warning("Seleccioná al menos un PDF.")
+            st.error("Seleccioná al menos un PDF.")
         else:
             for file in uploads:
-                doc = file.name
                 try:
                     reader = PdfReader(io.BytesIO(file.getvalue()))
                     extracted = []
-                    for number, page in enumerate(reader.pages, start=1):
-                        content = page.extract_text(extraction_mode="layout") or ""
-                        if content.strip():
-                            extracted.append((doc, jurisdiction, number, content))
+                    for num, pg in enumerate(reader.pages, start=1):
+                        text = pg.extract_text(extraction_mode="layout") or ""
+                        if text.strip():
+                            extracted.append((file.name, jurisdiction, num, text))
                     if not extracted:
-                        st.warning(f"{doc}: no se pudo extraer texto; posiblemente sea un escaneo.")
+                        st.warning(f"{file.name}: no se extrajo texto. Puede ser un PDF escaneado; requiere OCR.")
                         continue
-                    with connect() as c:
-                        c.execute("DELETE FROM pages WHERE doc=?", (doc,))
+                    with db() as c:
+                        c.execute("DELETE FROM pages WHERE doc=?", (file.name,))
                         c.executemany("INSERT INTO pages VALUES (?,?,?,?)", extracted)
-                    st.success(f"{doc}: {len(extracted)} páginas indexadas.")
-                except Exception as exc:
-                    st.error(f"No se pudo procesar {doc}: {exc}")
-    with connect() as c:
-        docs = c.execute("SELECT doc, jurisdiction, COUNT(*) FROM pages GROUP BY doc,jurisdiction ORDER BY doc").fetchall()
-    if docs:
-        st.markdown("**Documentos disponibles**")
-        for doc, jur, pages in docs:
-            st.write(f"📄 **{doc}** — {jur} — {pages} páginas")
-            if st.button("Eliminar documento", key=f"delete_{doc}_{jur}"):
-                with connect() as c:
-                    c.execute("DELETE FROM pages WHERE doc=? AND jurisdiction=?", (doc, jur))
-                st.rerun()
+                        c.execute("""INSERT OR REPLACE INTO documents
+                          (doc,jurisdiction,norm_type,number,sanction_date,status,source_url,notes)
+                          VALUES (?,?,?,?,?,?,?,?)""",
+                          (file.name,jurisdiction,norm_type,number,str(sanction_date or ""),status,source_url,notes))
+                    st.success(f"{file.name}: {len(extracted)} páginas procesadas.")
+                except Exception as e:
+                    st.error(f"No se pudo procesar {file.name}: {e}")
+    st.markdown("### Documentos incorporados")
+    with db() as c:
+        rows = c.execute("SELECT doc,jurisdiction,norm_type,number,sanction_date,status,source_url FROM documents ORDER BY jurisdiction,doc").fetchall()
+        total_pages = dict(c.execute("SELECT doc,COUNT(*) FROM pages GROUP BY doc").fetchall())
+    if rows:
+        for doc, jur, kind, num, dt, status, url in rows:
+            with st.expander(f"{doc}  ·  {jur}  ·  {status}"):
+                st.write(f"**Tipo:** {kind}  |  **Identificación:** {num or 'Sin dato'}")
+                st.write(f"**Fecha:** {dt or 'Sin dato'}  |  **Páginas indexadas:** {total_pages.get(doc,0)}")
+                if url:
+                    st.markdown(f"[Abrir fuente declarada]({url})")
+                if st.button("Eliminar de la biblioteca", key=f"del_{doc}"):
+                    with db() as c:
+                        c.execute("DELETE FROM pages WHERE doc=?", (doc,))
+                        c.execute("DELETE FROM documents WHERE doc=?", (doc,))
+                    st.rerun()
     else:
         st.info("Todavía no hay documentos cargados.")
+    st.caption("Los estados de vigencia son datos declarados por quien cataloga el documento; todavía no se verifican automáticamente.")
 
-elif section == "Ficha de proyecto":
-    st.subheader("Ficha preliminar de proyecto")
-    st.warning("Esta ficha organiza datos ingresados manualmente. No calcula edificabilidad ni acredita cumplimiento normativo.")
-    with st.form("project"):
-        address = st.text_input("Dirección o identificación parcelaria")
-        jurisdiction = st.selectbox("Jurisdicción", ["CABA", "Provincia de Buenos Aires", "Otra"])
-        district = st.text_input("Distrito / unidad de edificabilidad")
-        front = st.number_input("Frente (m)", min_value=0.0, step=0.1)
-        depth = st.number_input("Fondo (m)", min_value=0.0, step=0.1)
-        area = st.number_input("Superficie parcelaria según documentación (m²)", min_value=0.0, step=1.0)
-        notes = st.text_area("Observaciones, afectaciones y cuestiones a verificar")
-        submitted = st.form_submit_button("Generar ficha")
+elif section == "Análisis de proyecto":
+    page_header("DATOS DEL PROYECTO", "Análisis preliminar", "Registrá información parcelaria y del proyecto. Los resultados son descriptivos, no una verificación normativa.")
+    with st.form("project_form"):
+        a,b = st.columns(2)
+        with a:
+            project = st.text_input("Nombre del proyecto")
+            address = st.text_input("Dirección / nomenclatura catastral")
+            jurisdiction = st.selectbox("Jurisdicción", ["CABA", "Provincia de Buenos Aires", "Otra"])
+            district = st.text_input("Distrito / zona / unidad de edificabilidad")
+            parcel_area = st.number_input("Superficie de parcela documentada (m²)", min_value=0.0, step=1.0)
+        with b:
+            front = st.number_input("Frente (m)", min_value=0.0, step=0.1)
+            depth = st.number_input("Fondo (m)", min_value=0.0, step=0.1)
+            footprint = st.number_input("Superficie cubierta en planta baja (m²)", min_value=0.0, step=1.0)
+            total_area = st.number_input("Superficie total proyectada (m²)", min_value=0.0, step=1.0)
+            levels = st.number_input("Cantidad de niveles", min_value=0, step=1)
+        notes = st.text_area("Observaciones y verificaciones pendientes")
+        submitted = st.form_submit_button("Generar ficha preliminar", type="primary")
     if submitted:
-        report = (f"FICHA PRELIMINAR — NORMAARQ\nDirección/parcela: {address}\nJurisdicción: {jurisdiction}\n"
-                  f"Distrito: {district}\nFrente: {front:.2f} m\nFondo: {depth:.2f} m\n"
-                  f"Superficie declarada: {area:.2f} m²\nProducto frente × fondo: {front*depth:.2f} m²\n"
-                  f"Observaciones: {notes}\n")
+        rectangular = front * depth
+        site = parcel_area if parcel_area > 0 else rectangular
+        coverage = (footprint/site*100) if site > 0 else 0
+        far = total_area/site if site > 0 else 0
+        report = f"""NORMAARQ | FICHA PRELIMINAR DE PROYECTO
+Proyecto: {project}
+Ubicación / parcela: {address}
+Jurisdicción: {jurisdiction}
+Distrito declarado: {district}
+Superficie de parcela documentada: {parcel_area:.2f} m²
+Frente × fondo: {rectangular:.2f} m²
+Superficie tomada como base para indicadores: {site:.2f} m²
+Superficie cubierta PB: {footprint:.2f} m²
+Superficie total proyectada: {total_area:.2f} m²
+Niveles: {levels}
+Ocupación PB estimada: {coverage:.2f} %
+Relación superficie total/parcela (estimación aritmética): {far:.3f}
+Observaciones: {notes}
+
+ADVERTENCIA: cálculos aritméticos preliminares. No equivalen a FOS/FOT ni a indicadores oficiales. No consideran patios, vacíos, superficies computables/no computables, premios, restricciones, afectaciones ni definiciones particulares de cada normativa.
+"""
+        st.markdown("### Indicadores aritméticos preliminares")
+        m1,m2,m3 = st.columns(3)
+        m1.metric("Frente × fondo", f"{rectangular:.2f} m²")
+        m2.metric("Ocupación PB estimada", f"{coverage:.1f}%")
+        m3.metric("Sup. total / parcela", f"{far:.3f}")
         st.text(report)
-        st.download_button("Descargar ficha (.txt)", report, "ficha_proyecto.txt")
+        st.download_button("Descargar ficha (.txt)", report, "ficha_normaarq.txt")
 
 else:
-    st.subheader("Alcance y limitaciones")
+    page_header("PLATAFORMA", "Alcance y criterios", "Una herramienta de apoyo para investigación normativa y análisis preliminar de proyectos.")
+    st.markdown("### Criterios de trabajo")
     st.markdown("""
-- Aplicación web de consulta documental.
-- Carga y extracción de texto de PDF.
-- Búsqueda por coincidencia de términos y referencias de página.
-- Ficha básica de proyecto y exportación de resultados.
-- No incluye todavía interpretación mediante IA, OCR, cálculo de indicadores urbanísticos, georreferenciación ni control automático de vigencia.
-- No debe utilizarse como dictamen profesional ni reemplaza la consulta de fuentes oficiales.
+- **Trazabilidad:** cada respuesta normativa deberá identificar norma, artículo, versión y página.
+- **Vigencia:** diferenciar texto original, modificatorias, textos ordenados y derogaciones.
+- **Jurisdicción:** separar CABA, Provincia de Buenos Aires y, en etapas posteriores, municipios y otras provincias.
+- **Transparencia:** distinguir texto normativo, interpretación y dato pendiente de verificación.
+- **Cálculos:** explicitar fórmulas, supuestos y superficies computables.
     """)
-    st.info("Para una versión de uso profesional habrá que incorporar almacenamiento persistente, control de versiones normativas y un motor de cálculo validado.")
+    st.markdown("### Limitaciones actuales")
+    st.markdown("""
+- La búsqueda es textual y no utiliza todavía un modelo de IA.
+- No hay OCR para documentos escaneados.
+- No existe verificación automática de vigencia ni integración con bases oficiales.
+- Los cálculos son aritméticos y no reemplazan el análisis de cada código.
+- El almacenamiento de esta versión es temporal; requiere migración a un servicio persistente antes de cargar un corpus documental estable.
+    """)
+    st.info("NormaArq es una herramienta de apoyo. No constituye dictamen legal, certificación urbanística ni reemplaza la revisión profesional de las fuentes oficiales.")

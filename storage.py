@@ -35,8 +35,8 @@ def get_client():
 def list_documents():
     client = get_client()
     docs = client.table("documents").select(
-        "id,filename,jurisdiction,norm_type,norm_number,sanction_date,status,official_source_url,storage_path"
-    ).order("jurisdiction").order("filename").execute().data or []
+        "id,filename,jurisdiction,municipality,norm_type,norm_number,sanction_date,publication_date,consolidated_at,status,official_source_name,official_source_url,storage_path"
+    ).order("jurisdiction").order("municipality").order("filename").execute().data or []
     counts = {}
     for row in client.table("document_pages").select("document_id").execute().data or []:
         counts[row["document_id"]] = counts.get(row["document_id"], 0) + 1
@@ -70,7 +70,9 @@ def all_pages():
 
 
 def save_document(filename, jurisdiction, norm_type, number, sanction_date,
-                  status, source_url, notes, pdf_bytes, pages):
+                  status, source_url, notes, pdf_bytes, pages, *,
+                  municipality=None, publication_date=None, consolidated_at=None,
+                  official_source_name=None):
     client = get_client()
     digest = hashlib.sha256(pdf_bytes).hexdigest()
     existing = client.table("documents").select("id,filename").eq("sha256", digest).limit(1).execute().data
@@ -89,10 +91,14 @@ def save_document(filename, jurisdiction, norm_type, number, sanction_date,
             "filename": safe_name,
             "sha256": digest,
             "jurisdiction": jurisdiction,
+            "municipality": municipality or None,
             "norm_type": norm_type,
             "norm_number": number or None,
             "sanction_date": str(sanction_date) if sanction_date else None,
+            "publication_date": str(publication_date) if publication_date else None,
+            "consolidated_at": str(consolidated_at) if consolidated_at else None,
             "status": status,
+            "official_source_name": official_source_name or None,
             "official_source_url": source_url or None,
             "notes": notes or None,
             "storage_path": storage_path,

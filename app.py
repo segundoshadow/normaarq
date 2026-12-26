@@ -124,7 +124,7 @@ if section == "Inicio":
         st.markdown('<div class="section-card"><h3>⌂ &nbsp; Análisis de proyecto</h3><p>Organizá datos parcelarios, superficies y observaciones para una revisión preliminar.</p></div>', unsafe_allow_html=True)
     st.markdown(" ")
     st.info("La biblioteca todavía no incluye un corpus normativo precargado. Los documentos deben incorporarse y verificarse contra sus fuentes oficiales.")
-    st.info("La biblioteca persistente requiere configurar Supabase y los secretos de Streamlit. Los documentos se guardan en un bucket privado.")
+    st.info("La biblioteca persistente utiliza Supabase: los PDF se guardan en un bucket privado y sus datos y páginas se almacenan en PostgreSQL.")
 
 elif section == "Consulta normativa en línea":
     page_header("FUENTES OFICIALES · BÚSQUEDA EN INTERNET", "Consulta normativa en línea", "Cada búsqueda consulta sitios oficiales de CABA y Provincia de Buenos Aires y recupera las páginas o PDF disponibles en ese momento.")
@@ -336,6 +336,6 @@ else:
 - No hay OCR para documentos escaneados.
 - No existe verificación automática de vigencia ni integración con bases oficiales.
 - Los cálculos son aritméticos y no reemplazan el análisis de cada código.
-- El almacenamiento de esta versión es temporal; requiere migración a un servicio persistente antes de cargar un corpus documental estable.
+- El almacenamiento documental utiliza Supabase y un bucket privado; antes de usarlo como archivo profesional crítico deben implementarse y probarse copias de seguridad y recuperación.
     """)
     st.info("NormaArq es una herramienta de apoyo. No constituye dictamen legal, certificación urbanística ni reemplaza la revisión profesional de las fuentes oficiales.")

@@ -329,3 +329,16 @@ def save_document_article(document_id, article_number, content, page_start, page
 
 def delete_document_article(article_id):
     get_client().table("document_articles").delete().eq("id", article_id).execute()
+
+
+def search_articles(query, jurisdiction="Todas", limit=20):
+    """Busca unidades normativas registradas y devuelve su paginación de origen."""
+    query = (query or "").strip()
+    if len(query) < 2:
+        return []
+    response = get_client().rpc("search_document_articles", {
+        "search_query": query,
+        "filter_jurisdiction": jurisdiction,
+        "max_results": max(1, min(int(limit), 50)),
+    }).execute()
+    return response.data or []

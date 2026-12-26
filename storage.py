@@ -73,6 +73,7 @@ def save_document(filename, jurisdiction, norm_type, number, sanction_date,
         storage_path, pdf_bytes,
         {"content-type": "application/pdf", "upsert": "false"},
     )
+    doc_id = None
     try:
         doc = client.table("documents").insert({
             "filename": safe_name,
@@ -86,6 +87,7 @@ def save_document(filename, jurisdiction, norm_type, number, sanction_date,
             "notes": notes or None,
             "storage_path": storage_path,
         }).execute().data[0]
+        doc_id = doc["id"]
         rows = [{
             "document_id": doc["id"],
             "page_number": page_number,
@@ -94,15 +96,19 @@ def save_document(filename, jurisdiction, norm_type, number, sanction_date,
         for start in range(0, len(rows), 250):
             client.table("document_pages").insert(rows[start:start + 250]).execute()
     except Exception:
+        if doc_id:
+            client.table("documents").delete().eq("id", doc_id).execute()
         client.storage.from_("normaarq-pdfs").remove([storage_path])
         raise
     return True, safe_name
 
 
-def delete_document(filename):
+def delete_document(document_id):
     client = get_client()
-    docs = client.table("documents").select("id,storage_path").eq("filename", filename).execute().data or []
-    for doc in docs:
-        client.table("documents").delete().eq("id", doc["id"]).execute()
-        if doc.get("storage_path"):
-            client.storage.from_("normaarq-pdfs").remove([doc["storage_path"]])
+    docs = client.table("documents").select("id,storage_path").eq("id", document_id).limit(1).execute().data or []
+    if not docs:
+        return
+    doc = docs[0]
+    client.table("documents").delete().eq("id", document_id).execute()
+    if doc.get("storage_path"):
+        client.storage.from_("normaarq-pdfs").remove([doc["storage_path"]])

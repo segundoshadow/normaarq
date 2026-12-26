@@ -138,8 +138,15 @@ elif section == "Consulta normativa en línea":
             with st.spinner("Consultando dominios oficiales y recuperando documentos..."):
                 outcome = search_official_sources(q, jur, max_results=8)
             st.caption("Consulta ejecutada: " + outcome["searched_at"] + " · Dominios consultados: " + ", ".join(outcome["domains"]))
-            for err in outcome["errors"]: st.warning(err)
-            if not outcome["results"]: st.warning("No se recuperaron resultados. Probá con términos más concretos o consultá directamente los portales oficiales.")
+            if outcome.get("diagnostics"):
+                with st.expander("Diagnóstico de proveedores de búsqueda", expanded=not bool(outcome["results"])):
+                    for detail in outcome["diagnostics"]:
+                        st.write("• " + detail)
+            for err in outcome["errors"]:
+                st.warning(err)
+            if not outcome["results"]:
+                st.error("La búsqueda no pudo localizar enlaces oficiales en esta consulta. No equivale a confirmar que la norma o el documento no existan.")
+                st.info("Reintentá más tarde o consultá los portales oficiales. El diagnóstico anterior permite distinguir problemas del proveedor y falta de resultados indexados.")
             for idx, item in enumerate(outcome["results"], start=1):
                 with st.expander(item["title"] + " · " + item["jurisdiction"] + " · " + item["content_type"], expanded=(idx == 1)):
                     st.markdown("**Fuente oficial:** [" + item["url"] + "](" + item["url"] + ")")

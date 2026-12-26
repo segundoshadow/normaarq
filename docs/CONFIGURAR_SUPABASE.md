@@ -58,7 +58,8 @@ La rama `redisenio-v1` fue probada manualmente en Streamlit con:
 - Consulta de biblioteca inicialmente vacía.
 - Carga de un PDF de prueba y extracción de 2 páginas.
 - Persistencia del documento y sus páginas después de reiniciar la app.
-- Búsqueda del texto incorporado.
+- Búsqueda del texto incorporado (búsqueda textual inicial).
+- La nueva búsqueda de texto completo en español requiere probarse desde la app después de aplicar la migración 002: buscar una frase distintiva del PDF, comprobar jurisdicción, documento y página, y confirmar que una consulta sin coincidencias no produce error.
 - Eliminación del registro y del archivo asociado.
 
 Estas pruebas validan el circuito básico de persistencia, no constituyen todavía una auditoría de seguridad ni un sistema de backup. Antes de incorporar un corpus normativo definitivo, implementar y probar una política de copias de seguridad y recuperación.

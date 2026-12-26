@@ -8,7 +8,7 @@ Dominios iniciales:
 - CABA: `buenosaires.gob.ar`, `boletinoficial.buenosaires.gob.ar`, `static.buenosaires.gob.ar`.
 - Provincia de Buenos Aires: `normas.gba.gob.ar`, `boletinoficial.gba.gob.ar`, `gba.gob.ar`.
 
-La localización de resultados utiliza la página HTML de DuckDuckGo, sin clave de API. Esto mantiene bajo el costo inicial, pero depende de un servicio externo y de su estructura HTML. Si el buscador bloquea solicitudes o cambia su formato, la búsqueda puede fallar. Los dominios permitidos se controlan antes de recuperar y mostrar el contenido.
+La localización utiliza dos proveedores públicos en secuencia: Bing RSS y DuckDuckGo HTML. No requiere clave de API. Cada proveedor registra su resultado o el tipo de fallo detectado; la interfaz muestra este diagnóstico cuando no encuentra enlaces. Un resultado vacío no se presenta como prueba de inexistencia de una norma. Los dominios permitidos se validan antes de recuperar y mostrar el contenido, y también se vuelve a validar el dominio después de cualquier redirección.
 
 ## Qué NO hace todavía
 

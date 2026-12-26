@@ -122,5 +122,46 @@ class NormativeVersionTests(unittest.TestCase):
         })
 
 
+class DocumentArticlesTests(unittest.TestCase):
+    @patch.object(storage, "get_client")
+    def test_article_requires_valid_page_range_without_database_call(self, get_client):
+        with self.assertRaises(ValueError):
+            storage.save_document_article("doc", "5", "Texto", 8, 7)
+        get_client.assert_not_called()
+
+    @patch.object(storage, "get_client")
+    def test_article_upsert_keeps_review_states_and_page_provenance(self, get_client):
+        client = Mock()
+        table = Mock()
+        response = Mock()
+        response.data = [{"id": 4}]
+        table.upsert.return_value.execute.return_value = response
+        client.table.return_value = table
+        get_client.return_value = client
+
+        result = storage.save_document_article(
+            "doc", "12", "Texto del artículo", 4, 5,
+            article_title="Ámbito", extraction_method="import",
+            extraction_status="revisado", verification_status="verificado",
+            evidence_note="Contraste con publicación oficial"
+        )
+
+        self.assertEqual(result, response.data)
+        table.upsert.assert_called_once_with({
+            "document_id": "doc", "article_number": "12",
+            "article_title": "Ámbito", "content": "Texto del artículo",
+            "page_start": 4, "page_end": 5, "extraction_method": "import",
+            "extraction_status": "revisado", "verification_status": "verificado",
+            "evidence_note": "Contraste con publicación oficial"
+        }, on_conflict="document_id,article_number")
+
+    @patch.object(storage, "get_client")
+    def test_article_rejects_unverified_method_values(self, get_client):
+        with self.assertRaises(ValueError):
+            storage.save_document_article("doc", "1", "Texto", 1, 1,
+                                          extraction_method="magic")
+        get_client.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

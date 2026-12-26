@@ -391,14 +391,18 @@ elif section == "Biblioteca":
                         units = parse_article_units(html_text)
                         if not units:
                             raise OfficialHtmlImportError("No se detectaron encabezados de artículos. No se incorporó el texto.")
+                        if html_url.strip() == "https://normas.gba.gob.ar/documentos/5B3DztjV.html":
+                            numbers = [unit["article_number"] for unit in units]
+                            if numbers != [str(i) for i in range(1, 105)]:
+                                raise OfficialHtmlImportError("La extracción no contiene exactamente los artículos 1 a 104 en orden. No se incorporó; revisar la fuente y el parser.")
                         saved, source_id, message = save_html_source_document(
                             html_filename, html_jurisdiction, html_norm_type,
                             html_norm_number, final_html_url, html_source_name,
                             html_notes, html_text
                         )
                         if not saved:
-                            st.info(message)
-                        else:
+                            st.info(message + " Se reintentará la incorporación de artículos.")
+                        if source_id:
                             saved_articles = 0
                             for unit in units:
                                 save_document_article(

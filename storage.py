@@ -34,7 +34,12 @@ def list_documents():
 
 
 def metrics():
-    docs, counts = list_documents()
+    try:
+        docs, counts = list_documents()
+    except Exception:
+        # La aplicación debe poder mostrar su portada aunque falte configurar
+        # Supabase; las operaciones de biblioteca sí muestran el error concreto.
+        return 0, 0, 0, 0
     return (
         len(docs),
         sum(counts.values()),

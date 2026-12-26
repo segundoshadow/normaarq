@@ -7,7 +7,8 @@ from source_registry import OFFICIAL_SOURCES, CATALOG_CHECKED_AT
 from storage import (search_pages, metrics, list_documents, save_document, delete_document,
                      list_document_relations, save_document_relation, delete_document_relation,
                      create_backup_archive, list_normative_families, save_normative_family,
-                     list_normative_versions, save_normative_version, delete_normative_version)
+                     list_normative_versions, save_normative_version, delete_normative_version,
+                     list_document_articles, save_document_article, delete_document_article)
 
 st.set_page_config(page_title="NormaArq | Plataforma normativa", page_icon="⌂", layout="wide", initial_sidebar_state="expanded")
 
@@ -458,6 +459,73 @@ elif section == "Biblioteca":
         except Exception as exc:
             st.error(f"No se pudo cargar el historial normativo: {type(exc).__name__}: {exc}")
         st.caption("La familia agrupa documentos; no reemplaza el texto fuente. Una asociación o fecha sin evidencia no certifica vigencia ni continuidad normativa.")
+
+
+
+        st.markdown("### Artículos y unidades normativas")
+        st.caption("Registrá artículos individualmente para habilitar citas precisas. La carga es manual en esta etapa: cada unidad conserva las páginas del PDF de origen y queda sin verificar hasta su contraste.")
+        try:
+            article_docs, _ = list_documents()
+            if article_docs:
+                article_labels = {
+                    row["id"]: f'{row.get("norm_type") or "Documento"} {row.get("norm_number") or row["filename"]} · {row["jurisdiction"]} · {row["filename"]}'
+                    for row in article_docs
+                }
+                with st.expander("Incorporar o corregir un artículo", expanded=False):
+                    with st.form("document_article_form", clear_on_submit=True):
+                        article_doc_id = st.selectbox("Documento fuente", list(article_labels), format_func=lambda value: article_labels[value])
+                        article_number = st.text_input("Número / identificador del artículo", placeholder="Ej.: 7.2.1.3")
+                        article_title = st.text_input("Título (si corresponde)")
+                        article_content = st.text_area("Texto del artículo", height=220)
+                        p1, p2 = st.columns(2)
+                        with p1:
+                            article_page_start = st.number_input("Página inicial del PDF", min_value=1, value=1, step=1)
+                        with p2:
+                            article_page_end = st.number_input("Página final del PDF", min_value=1, value=1, step=1)
+                        article_method = st.selectbox("Método de incorporación", ["manual", "import", "pdf_text_heuristic", "ocr"])
+                        article_note = st.text_input("Nota de contraste / evidencia")
+                        article_submit = st.form_submit_button("Guardar artículo")
+                    if article_submit:
+                        try:
+                            save_document_article(
+                                article_doc_id, article_number, article_content,
+                                int(article_page_start), int(article_page_end),
+                                article_title, article_method, "pendiente",
+                                "sin_verificar", article_note
+                            )
+                            st.success("Artículo guardado como pendiente de revisión y verificación.")
+                            st.rerun()
+                        except Exception as exc:
+                            st.error(f"No se pudo guardar el artículo: {type(exc).__name__}: {exc}")
+                selected_article_doc = st.selectbox(
+                    "Ver artículos del documento",
+                    list(article_labels),
+                    format_func=lambda value: article_labels[value],
+                    key="article_document_filter"
+                )
+                articles = list_document_articles(selected_article_doc)
+                if articles:
+                    for article in articles:
+                        with st.expander(f'Artículo {article["article_number"]} · págs. {article["page_start"]}–{article["page_end"]}'):
+                            if article.get("article_title"):
+                                st.write("**" + article["article_title"] + "**")
+                            st.text(article["content"])
+                            st.caption(
+                                f'Extracción: {article["extraction_method"]} / {article["extraction_status"]} · '
+                                f'Verificación: {article["verification_status"]}'
+                            )
+                            if article.get("evidence_note"):
+                                st.caption(article["evidence_note"])
+                            if st.button("Eliminar artículo", key=f'del_article_{article["id"]}'):
+                                delete_document_article(article["id"])
+                                st.rerun()
+                else:
+                    st.info("Todavía no hay artículos registrados para este documento.")
+            else:
+                st.info("Incorporá primero un PDF para registrar sus artículos.")
+        except Exception as exc:
+            st.error(f"No se pudo cargar el registro de artículos: {type(exc).__name__}: {exc}")
+        st.caption("Un artículo guardado no se considera automáticamente auténtico ni vigente. La cita debe revisarse contra el PDF y la publicación oficial, especialmente si el documento contiene texto consolidado.")
 
 
 

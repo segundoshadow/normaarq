@@ -5,7 +5,7 @@ from pypdf import PdfReader
 from online_normative import search_official_sources
 from storage import (search_pages, metrics, list_documents, save_document, delete_document,
                      list_document_relations, save_document_relation, delete_document_relation,
-                     create_backup_archive)
+                     create_backup_archive, list_normative_families, save_normative_family,\n                     list_normative_versions, save_normative_version, delete_normative_version)
 
 st.set_page_config(page_title="NormaArq | Plataforma normativa", page_icon="⌂", layout="wide", initial_sidebar_state="expanded")
 
@@ -355,6 +355,94 @@ elif section == "Biblioteca":
         except Exception as exc:
             st.error(f"No se pudieron cargar las relaciones normativas: {type(exc).__name__}: {exc}")
         st.caption("Las relaciones se registran como datos documentales y requieren una fuente de respaldo; no se deducen automáticamente.")
+
+        st.markdown("### Familias normativas e historial de versiones")
+        st.caption("Agrupá los documentos que pertenecen a una misma norma y registrá cada original, modificatoria, texto ordenado o consolidado. Las fechas y estados son datos documentales declarados: no se infiere vigencia.")
+        try:
+            version_docs, _ = list_documents()
+            families = list_normative_families()
+            if version_docs:
+                with st.expander("Crear una familia normativa", expanded=not bool(families)):
+                    with st.form("normative_family_form", clear_on_submit=True):
+                        f1, f2 = st.columns(2)
+                        with f1:
+                            family_jurisdiction = st.selectbox("Jurisdicción de la familia", ["CABA", "Provincia de Buenos Aires", "Otra"], key="family_jurisdiction")
+                            family_municipality = st.text_input("Municipio / partido", key="family_municipality")
+                            family_type = st.selectbox("Tipo de norma", ["Código", "Ley", "Decreto", "Resolución", "Disposición", "Ordenanza", "Otro"], key="family_type")
+                        with f2:
+                            family_number = st.text_input("Número / identificación", key="family_number")
+                            family_year = st.number_input("Año (0 = sin dato)", min_value=0, max_value=2200, value=0, step=1, key="family_year")
+                            family_title = st.text_input("Título / denominación", key="family_title")
+                        family_notes = st.text_area("Notas de identificación", key="family_notes")
+                        create_family = st.form_submit_button("Crear familia normativa")
+                    if create_family:
+                        try:
+                            save_normative_family(family_jurisdiction, family_municipality, family_type, family_number, int(family_year) or None, family_title, family_notes)
+                            st.success("Familia normativa creada.")
+                            st.rerun()
+                        except Exception as exc:
+                            st.error(f"No se pudo crear la familia: {type(exc).__name__}: {exc}")
+                families = list_normative_families()
+                if families:
+                    family_labels = {
+                        row["id"]: f'{row.get("title") or row["norm_type"]} {row.get("norm_number") or ""} ({row["jurisdiction"]}{", " + row["municipality"] if row.get("municipality") else ""})'
+                        for row in families
+                    }
+                    doc_labels = {
+                        row["id"]: f'{row["filename"]} · {row["jurisdiction"]} · {row.get("norm_number") or "sin número"}'
+                        for row in version_docs
+                    }
+                    with st.form("normative_version_form", clear_on_submit=True):
+                        v1, v2 = st.columns(2)
+                        with v1:
+                            selected_family = st.selectbox("Familia normativa", list(family_labels), format_func=lambda value: family_labels[value])
+                            selected_document = st.selectbox("Documento fuente", list(doc_labels), format_func=lambda value: doc_labels[value])
+                            version_kind = st.selectbox("Tipo de versión", ["original", "modificatoria", "texto_ordenado", "texto_consolidado", "reglamentacion", "anexo", "otra"])
+                            version_label = st.text_input("Identificación de esta versión", placeholder="Ej.: texto ordenado al 2026")
+                        with v2:
+                            version_valid_from = st.date_input("Vigencia desde (si está acreditada)", value=None)
+                            version_valid_to = st.date_input("Vigencia hasta (si está acreditada)", value=None)
+                            version_as_of = st.date_input("Fecha de corte del texto", value=None)
+                            version_status = st.selectbox("Verificación documental", ["Sin verificar", "Verificada", "Pendiente de verificación"])
+                        version_evidence = st.text_input("URL oficial que respalda esta versión")
+                        version_change = st.text_area("Resumen de cambios / alcance")
+                        version_notes = st.text_area("Observaciones")
+                        add_version = st.form_submit_button("Asociar documento como versión")
+                    if add_version:
+                        try:
+                            save_normative_version(selected_family, selected_document, version_kind, version_label, version_valid_from, version_valid_to, version_as_of, version_status, version_evidence, version_change, version_notes)
+                            st.success("Versión asociada a la familia normativa.")
+                            st.rerun()
+                        except Exception as exc:
+                            st.error(f"No se pudo asociar la versión: {type(exc).__name__}: {exc}")
+                    for family in families:
+                        family_id = family["id"]
+                        versions = list_normative_versions(family_id)
+                        with st.expander(f'{family_labels[family_id]} · {len(versions)} versión(es)'):
+                            if not versions:
+                                st.caption("Todavía no hay versiones asociadas.")
+                            for version in versions:
+                                source = doc_labels.get(version["source_document_id"], version["source_document_id"])
+                                st.write(f'**{version["version_kind"]}** · {version.get("version_label") or source}')
+                                st.caption(f'Verificación: {version["verification_status"]} · Vigencia declarada: {version.get("valid_from") or "sin fecha inicial"} a {version.get("valid_to") or "sin fecha final"} · Corte: {version.get("as_of_date") or "no indicado"}')
+                                if version.get("change_summary"):
+                                    st.write(version["change_summary"])
+                                if version.get("evidence_url"):
+                                    st.markdown(f'[Evidencia oficial]({version["evidence_url"]})')
+                                if version.get("notes"):
+                                    st.caption(version["notes"])
+                                if st.button("Quitar asociación de versión", key=f'del_version_{version["id"]}'):
+                                    delete_normative_version(version["id"])
+                                    st.rerun()
+                else:
+                    st.info("Creá primero una familia normativa para poder asociar sus versiones.")
+            else:
+                st.info("Incorporá documentos PDF para comenzar a construir el historial.")
+        except Exception as exc:
+            st.error(f"No se pudo cargar el historial normativo: {type(exc).__name__}: {exc}")
+        st.caption("La familia agrupa documentos; no reemplaza el texto fuente. Una asociación o fecha sin evidencia no certifica vigencia ni continuidad normativa.")
+
+
 
 
 elif section == "Análisis de proyecto":

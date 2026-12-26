@@ -35,6 +35,14 @@ class ParseArticleUnitsTests(unittest.TestCase):
             with self.assertRaises(OfficialHtmlImportError):
                 validate_article_sequence(invalid, 3, required=("2 bis",))
 
+    def test_rejects_suffixes_out_of_order(self):
+        for numbers in (("1", "1 ter", "1 bis"), ("1", "1 quater", "1 ter")):
+            with self.assertRaises(OfficialHtmlImportError):
+                validate_article_sequence([{"article_number": n} for n in numbers], 1)
+
+    def test_accepts_ordered_suffixes(self):
+        validate_article_sequence([{"article_number": n} for n in ("1", "1 bis", "1 ter", "2")], 2)
+
     def test_ignores_non_article_text(self):
         self.assertEqual(parse_article_units("<h1>Norma</h1><p>Texto general</p>"), [])
 

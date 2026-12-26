@@ -28,6 +28,8 @@ def validate_article_sequence(units, expected_last: int, required=()):
     previous = 0
     seen = set()
     bases = []
+    suffixes = ("bis", "ter", "quater", "quinquies", "sexies")
+    suffix_index = -1
     for number in numbers:
         match = re.fullmatch(r"(\d+)(?:\s+(bis|ter|quater|quinquies|sexies))?", number)
         if not match:
@@ -37,11 +39,14 @@ def validate_article_sequence(units, expected_last: int, required=()):
         if number in seen or base < previous:
             raise OfficialHtmlImportError(f"Artículo duplicado o fuera de orden: {number}")
         if suffix:
-            if base != previous or str(base) not in seen:
+            current_suffix = suffixes.index(suffix)
+            if base != previous or str(base) not in seen or current_suffix <= suffix_index:
                 raise OfficialHtmlImportError(f"Artículo agregado sin base previa: {number}")
+            suffix_index = current_suffix
         else:
             bases.append(base)
             previous = base
+            suffix_index = -1
         seen.add(number)
     missing = [n for n in range(1, expected_last + 1) if n not in bases]
     unexpected = [n for n in bases if n < 1 or n > expected_last]

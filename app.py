@@ -5,7 +5,8 @@ from pypdf import PdfReader
 from online_normative import search_official_sources
 from storage import (search_pages, metrics, list_documents, save_document, delete_document,
                      list_document_relations, save_document_relation, delete_document_relation,
-                     create_backup_archive, list_normative_families, save_normative_family,\n                     list_normative_versions, save_normative_version, delete_normative_version)
+                     create_backup_archive, list_normative_families, save_normative_family,
+                     list_normative_versions, save_normative_version, delete_normative_version)
 
 st.set_page_config(page_title="NormaArq | Plataforma normativa", page_icon="⌂", layout="wide", initial_sidebar_state="expanded")
 

@@ -20,7 +20,7 @@ class ParseArticleUnitsTests(unittest.TestCase):
         """
         result = parse_article_units(html)
         self.assertEqual([item["article_number"] for item in result], ["1", "2", "3"])
-        self.assertIn("preservar el ambiente", result[1]["content"])
+        self.assertIn("Preservar el ambiente", result[1]["content"])
         self.assertEqual(result[0]["source_locator"], "Artículo 1")
         self.assertNotIn("page_start", result[0])
 

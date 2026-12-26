@@ -11,6 +11,7 @@ OFFICIAL_DOMAINS = {
     "CABA": [
         "buenosaires.gob.ar",
         "boletinoficial.buenosaires.gob.ar",
+        "boletinoficialpdf.buenosaires.gob.ar",
         "static.buenosaires.gob.ar",
         "digesto.buenosaires.gob.ar",
     ],

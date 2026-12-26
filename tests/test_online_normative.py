@@ -16,6 +16,12 @@ class OfficialUrlTests(unittest.TestCase):
         self.assertFalse(web._is_official("https://normas.gba.gob.ar.evil.test/a", allowed))
         self.assertFalse(web._is_official("https://evilnormas.gba.gob.ar/a", allowed))
 
+    def test_caba_digesto_domain_is_allowed(self):
+        self.assertTrue(web._is_official("https://digesto.buenosaires.gob.ar/norma", web.OFFICIAL_DOMAINS["CABA"]))
+
+    def test_rejects_cross_jurisdiction_redirect(self):
+        self.assertFalse(web._is_official("https://normas.gba.gob.ar/norma", web.OFFICIAL_DOMAINS["CABA"]))
+
     def test_unwraps_duckduckgo_redirect_once(self):
         target = "https://normas.gba.gob.ar/documento/123"
         wrapped = "https://duckduckgo.com/l/?uddg=" + quote(target, safe="")

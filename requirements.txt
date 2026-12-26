@@ -1,3 +1,5 @@
 streamlit>=1.40,<2
 pypdf>=5,<7
 supabase>=2,<3
+requests>=2.31,<3
+beautifulsoup4>=4.12,<5

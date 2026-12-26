@@ -1,35 +1,18 @@
 import streamlit as st
 import re, io, hmac
-from collections import Counter
 from datetime import date
 from pypdf import PdfReader
 from online_normative import search_official_sources
-from storage import all_pages, metrics, list_documents, save_document, delete_document
+from storage import search_pages, metrics, list_documents, save_document, delete_document
 
 st.set_page_config(page_title="NormaArq | Plataforma normativa", page_icon="⌂", layout="wide", initial_sidebar_state="expanded")
 
 NAVY = "#172B3A"
 TEAL = "#2D7180"
 
-def tokens(s):
-    return re.findall(r"[a-záéíóúñü0-9]+", s.lower())
-
-STOP = set("el la los las de del al y o en para por con un una que es se me tengo cual cuál cuanto cuánto cómo como qué si mi su son a e i u".split())
-
 def find_pages(query, jurisdiction, limit):
-    terms = [w for w in tokens(query) if w not in STOP and len(w) > 2]
-    if not terms:
-        return []
-    rows = all_pages()
-    ranked = []
-    for doc, jur, page, content in rows:
-        if jurisdiction != "Todas" and jur != jurisdiction:
-            continue
-        counts = Counter(tokens(content))
-        score = sum(min(counts[t], 4) for t in set(terms))
-        if score:
-            ranked.append((score, doc, jur, page, content))
-    return sorted(ranked, key=lambda x: (x[0], x[1], x[3]), reverse=True)[:limit]
+    """Busca en PostgreSQL y devuelve resultados con sus metadatos de cita."""
+    return search_pages(query, jurisdiction, limit)
 
 def page_header(kicker, heading, intro):
     st.markdown(f'<div class="kicker">{kicker}</div><h1 class="page-title">{heading}</h1><p class="page-intro">{intro}</p>', unsafe_allow_html=True)
@@ -184,18 +167,21 @@ elif section == "Consulta documental":
             else:
                 st.success(f"{len(results)} páginas relevantes encontradas.")
                 export = [f"NormaArq | Consulta: {query}", f"Jurisdicción: {jurisdiction}", ""]
-                for score, doc, jur, page, content in results:
-                    lines = content.splitlines()
-                    terms = [w for w in tokens(query) if w not in STOP and len(w) > 2]
-                    matches = [i for i, line in enumerate(lines) if any(t in tokens(line) for t in terms)]
-                    idx = matches[0] if matches else 0
-                    excerpt = "\n".join(lines[max(0, idx-3):idx+14]).strip()[:4000]
-                    with st.expander(f"{doc}  ·  página {page}", expanded=True):
-                        st.caption(f"{jur} · coincidencia textual: {score}")
+                for item in results:
+                    doc_label = item.get("norm_number") or item["filename"]
+                    excerpt = (item.get("content") or "").strip()[:4000]
+                    citation = f"{item['norm_type']} {doc_label} · {item['jurisdiction']} · página {item['page_number']}"
+                    with st.expander(citation, expanded=True):
+                        details = [item["filename"], item.get("municipality") or item["jurisdiction"], "Estado declarado: " + (item.get("status") or "Sin verificar")]
+                        st.caption(" · ".join(details))
                         st.text(excerpt or "(Sin texto extraíble)")
-                    export.extend([f"{doc} · página {page}", excerpt, ""])
+                        if item.get("official_source_url"):
+                            st.markdown("**Fuente oficial catalogada:** [" + (item.get("official_source_name") or item["official_source_url"]) + "](" + item["official_source_url"] + ")")
+                        else:
+                            st.warning("Este documento no tiene una URL de fuente oficial catalogada.")
+                    export.extend([citation, "Archivo: " + item["filename"], "Fuente: " + (item.get("official_source_url") or "No catalogada"), excerpt, ""])
                 st.download_button("Exportar resultados (.txt)", "\n".join(export), "consulta_normaarq.txt")
-    st.caption("La búsqueda actual compara términos. No interpreta jurídicamente el texto, no confirma vigencia y puede omitir sinónimos o remisiones.")
+    st.caption("La búsqueda utiliza el índice de texto completo en español de PostgreSQL. Los resultados conservan documento, página y fuente catalogada; no interpreta jurídicamente el texto ni confirma vigencia.")
 
 elif section == "Biblioteca":
     if not st.session_state.get("admin_authenticated"):

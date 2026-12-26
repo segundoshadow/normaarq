@@ -51,7 +51,18 @@ Si el proyecto ya tiene las tablas y documentos de una versión anterior, ejecut
 
 En una instalación nueva, el esquema completo `supabase/schema.sql` ya incluye esta capacidad.
 
-## 5. Pruebas de aceptación
+## 5. Ampliar el catálogo normativo (migración 003)
+
+La migración `supabase/migrations/003_normative_catalog.sql` agrega campos para año, autoridad emisora, referencia de publicación, período de vigencia, fecha de verificación y URL de evidencia. También crea `document_relations` para registrar vínculos entre normas (modifica, deroga, reglamenta, texto ordenado, complementa y relacionadas).
+
+Para actualizar el proyecto existente:
+1. Abrir Supabase → SQL Editor → New query.
+2. Copiar y ejecutar el archivo completo `supabase/migrations/003_normative_catalog.sql` de esta rama.
+3. La migración es aditiva y no elimina ni reescribe documentos existentes. Los campos nuevos quedan vacíos hasta que se cataloguen.
+
+En instalaciones nuevas, `supabase/schema.sql` ya incluye estas estructuras.
+
+## 6. Pruebas de aceptación
 
 La rama `redisenio-v1` fue probada manualmente en Streamlit con:
 - Inicio de sesión administrativo.
@@ -64,7 +75,7 @@ La rama `redisenio-v1` fue probada manualmente en Streamlit con:
 
 Estas pruebas validan el circuito básico de persistencia, no constituyen todavía una auditoría de seguridad ni un sistema de backup. Antes de incorporar un corpus normativo definitivo, implementar y probar una política de copias de seguridad y recuperación.
 
-## 6. Criterios de seguridad y alcance
+## 7. Criterios de seguridad y alcance
 
 - Los PDF se guardan en un bucket privado.
 - Las credenciales de backend permanecen exclusivamente en Streamlit Secrets.

@@ -142,3 +142,10 @@ La Biblioteca incorpora una opción para descargar un PDF directamente desde una
 - Los documentos importados quedan con estado de vigencia "Sin verificar". La descarga desde un portal oficial no certifica vigencia, integridad jurídica ni exhaustividad de modificatorias.
 
 El catálogo `data/catalogo_normativo_inicial.csv` registra URL directa, tipo de fuente y advertencias. Para el Decreto-Ley 8912/77, SINDMA publica el texto ordenado actualizado en HTML; el importador PDF no lo acepta como si fuera un PDF. Deben conservarse por separado el texto original PDF y la versión actualizada HTML, con su fecha de actualización visible.
+
+
+## Migración 006 · Fuentes HTML y ubicadores
+
+Para incorporar textos normativos publicados como HTML (por ejemplo, el texto ordenado de la Ley 8912/77 en SINDMA), ejecutar en Supabase SQL Editor el archivo `supabase/migrations/006_html_normative_sources.sql`.
+
+La migración permite registrar una fuente HTML sin almacenar un PDF ficticio, conserva el URL oficial y agrega ubicadores como “Artículo 7 bis” en lugar de páginas inexistentes. Los artículos importados quedan pendientes de revisión y sin verificar. No se debe usar el estado de extracción automática como certificación de autenticidad, vigencia o integridad jurídica.

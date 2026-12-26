@@ -6,7 +6,8 @@ import requests
 from source_registry import OFFICIAL_DOMAINS
 
 
-MAX_PDF_BYTES = 45 * 1024 * 1024
+# El bucket privado admite 50 MiB por objeto; dejamos 1 MiB de margen.
+MAX_PDF_BYTES = 49 * 1024 * 1024
 REDIRECT_STATUSES = {301, 302, 303, 307, 308}
 
 
@@ -68,7 +69,7 @@ def download_official_pdf(url, jurisdiction, *, session=None, max_bytes=MAX_PDF_
                 continue
             total += len(chunk)
             if total > min(int(max_bytes), MAX_PDF_BYTES):
-                raise OfficialDownloadError("El PDF supera el límite de 45 MB.")
+                raise OfficialDownloadError("El PDF supera el límite de importación de 49 MiB (el almacenamiento admite 50 MiB por archivo).")
             chunks.append(chunk)
         payload = b"".join(chunks)
         if not payload.startswith(b"%PDF-"):

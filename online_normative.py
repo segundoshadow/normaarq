@@ -14,6 +14,7 @@ import xml.etree.ElementTree as ET
 import requests
 from bs4 import BeautifulSoup
 from pypdf import PdfReader
+from source_registry import OFFICIAL_DOMAINS
 
 HEADERS = {
     "User-Agent": (
@@ -21,18 +22,6 @@ HEADERS = {
         "+https://github.com/segundoshadow/normaarq)"
     ),
     "Accept-Language": "es-AR,es;q=0.9,en;q=0.7",
-}
-OFFICIAL_DOMAINS = {
-    "CABA": [
-        "buenosaires.gob.ar",
-        "boletinoficial.buenosaires.gob.ar",
-        "static.buenosaires.gob.ar",
-    ],
-    "Provincia de Buenos Aires": [
-        "normas.gba.gob.ar",
-        "boletinoficial.gba.gob.ar",
-        "gba.gob.ar",
-    ],
 }
 MAX_RESULTS_PER_DOMAIN = 4
 MAX_DOWNLOAD_BYTES = 12 * 1024 * 1024
@@ -145,12 +134,12 @@ def _search_domain(query: str, domain: str, session: requests.Session) -> tuple[
     return found[:MAX_RESULTS_PER_DOMAIN], diagnostics
 
 
-def _extract_source(url: str, session: requests.Session) -> tuple[str, str]:
+def _extract_source(url: str, session: requests.Session, jurisdiction: str) -> tuple[str, str]:
     response = session.get(url, timeout=TIMEOUT, stream=True, allow_redirects=True)
     response.raise_for_status()
     final_url = response.url
-    all_domains = [d for group in OFFICIAL_DOMAINS.values() for d in group]
-    if not _is_official(final_url, all_domains):
+    allowed_domains = OFFICIAL_DOMAINS.get(jurisdiction, [])
+    if not _is_official(final_url, allowed_domains):
         raise ValueError("La dirección final no pertenece a un dominio oficial admitido.")
     content_type = response.headers.get("content-type", "").lower()
     chunks, size = [], 0
@@ -209,7 +198,7 @@ def search_official_sources(query: str, jurisdiction: str = "Todas", max_results
             continue
         seen.add(url)
         try:
-            kind, extracted = _extract_source(url, session)
+            kind, extracted = _extract_source(url, session, jur)
             results.append({
                 "jurisdiction": jur,
                 "title": item["title"],

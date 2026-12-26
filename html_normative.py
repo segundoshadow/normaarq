@@ -29,7 +29,7 @@ def validate_article_sequence(units, expected_last: int, required=()):
     seen = set()
     bases = []
     for number in numbers:
-        match = re.fullmatch(r"(\\d+)(?:\\s+(bis|ter|quater|quinquies|sexies))?", number)
+        match = re.fullmatch(r"(\d+)(?:\s+(bis|ter|quater|quinquies|sexies))?", number)
         if not match:
             raise OfficialHtmlImportError(f"Encabezado no reconocido: {number!r}")
         base = int(match.group(1))

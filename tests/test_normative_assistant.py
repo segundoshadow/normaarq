@@ -11,7 +11,7 @@ class AssistantTests(unittest.TestCase):
         self.assertEqual(complete([{"role":"user","content":"test"}], "fake-key", json_mode=True), "{}")
         args, kwargs = post.call_args
         self.assertIn("generativelanguage.googleapis.com", args[0])
-        self.assertEqual(kwargs["json"]["model"], "gemini-2.5-flash")
+        self.assertEqual(kwargs["json"]["model"], "gemini-3.5-flash-lite")
         self.assertEqual(kwargs["json"]["response_format"], {"type":"json_object"})
         self.assertEqual(kwargs["headers"]["Authorization"], "Bearer fake-key")
 

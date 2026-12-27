@@ -89,10 +89,7 @@ with st.sidebar:
     else:
         st.caption("Administración no configurada.")
 
-    navigation = ["Asistente normativo", "Mis obras", "Inicio", "Consulta documental", "Consulta normativa en línea", "Fuentes oficiales", "Análisis de proyecto"]
-    if st.session_state.get("admin_authenticated"):
-        navigation.append("Biblioteca")
-    navigation.append("Acerca de")
+    navigation = ["Espacio de trabajo", "Biblioteca normativa", "Fuentes y criterios"]
     section = st.radio("MENÚ", navigation, label_visibility="visible", key="workspace_nav")
 
     st.markdown("---")
@@ -105,8 +102,11 @@ with st.sidebar:
 
 st.markdown('<div class="small-note">ARGENTINA &nbsp; / &nbsp; CABA + PROVINCIA DE BUENOS AIRES</div>', unsafe_allow_html=True)
 
-if section == "Asistente normativo":
-    page_header("ASISTENTE NORMATIVO", "¿Qué necesitás resolver?", "Consultá en lenguaje natural. NormaArq interpreta tu pregunta, busca en la biblioteca y, si hace falta, consulta fuentes oficiales en línea.")
+if section == "Espacio de trabajo":
+    cfg = st.secrets.get("llm", {})
+    render_project_workspace(consult, cfg.get("api_key"), cfg.get("model", DEFAULT_MODEL))
+    st.divider()
+    page_header("CONSULTA GENERAL", "¿Qué necesitás resolver?", "Consultá en lenguaje natural, sin necesidad de crear una obra.")
     cfg = st.secrets.get("llm", {})
     api_key = cfg.get("api_key")
     model = cfg.get("model", DEFAULT_MODEL)
@@ -183,7 +183,7 @@ elif section == "Inicio":
     else:
         st.info("La biblioteca todavía no tiene documentos incorporados.")
 
-elif section == "Fuentes oficiales":
+elif section == "Fuentes y criterios":
     page_header("REPOSITORIO DE REFERENCIA", "Fuentes oficiales", "Directorio curado de portales públicos para localizar, contrastar y documentar normativa de CABA y Provincia de Buenos Aires.")
     st.caption("Catálogo revisado: " + CATALOG_CHECKED_AT + ". La clasificación identifica la función de cada portal; no certifica la vigencia de cada norma.")
     for jurisdiction in ["CABA", "Provincia de Buenos Aires"]:
@@ -311,7 +311,7 @@ elif section == "Consulta documental":
                 st.download_button("Exportar resultados (.txt)", "\n".join(export), "consulta_normaarq.txt")
     st.caption("Consejo: para un número como «52 bis», elegí «Artículos registrados». Para buscar un tema o concepto, elegí «Páginas de documentos». Contrastá siempre el resultado con la fuente oficial.")
 
-elif section == "Biblioteca":
+elif section == "Biblioteca normativa":
     if not st.session_state.get("admin_authenticated"):
         st.error("Acceso restringido. Iniciá sesión como administrador desde la barra lateral.")
     else:

@@ -4,6 +4,7 @@ from datetime import date, datetime
 from pypdf import PdfReader
 from online_normative import search_official_sources, _query_variants
 from needs_search import local_search
+from normative_assistant import consult, AssistantError, DEFAULT_MODEL
 from source_registry import OFFICIAL_SOURCES, CATALOG_CHECKED_AT
 from official_import import download_official_pdf, split_pdf_into_parts, OfficialDownloadError
 from html_normative import download_official_html, parse_article_units, validate_article_sequence, OfficialHtmlImportError
@@ -87,7 +88,7 @@ with st.sidebar:
     else:
         st.caption("Administración no configurada.")
 
-    navigation = ["Inicio", "Consulta documental", "Consulta normativa en línea", "Fuentes oficiales", "Análisis de proyecto"]
+    navigation = ["Asistente normativo", "Inicio", "Consulta documental", "Consulta normativa en línea", "Fuentes oficiales", "Análisis de proyecto"]
     if st.session_state.get("admin_authenticated"):
         navigation.append("Biblioteca")
     navigation.append("Acerca de")
@@ -103,11 +104,50 @@ with st.sidebar:
 
 st.markdown('<div class="small-note">ARGENTINA &nbsp; / &nbsp; CABA + PROVINCIA DE BUENOS AIRES</div>', unsafe_allow_html=True)
 
-if section == "Inicio":
+if section == "Asistente normativo":
+    page_header("ASISTENTE NORMATIVO", "¿Qué necesitás resolver?", "Consultá en lenguaje natural. Las respuestas se fundamentan en los artículos incorporados a NormaArq.")
+    cfg = st.secrets.get("llm", {})
+    api_key = cfg.get("api_key")
+    model = cfg.get("model", DEFAULT_MODEL)
+    if not api_key:
+        st.warning("El asistente requiere configurar la clave gratuita del modelo en los secretos de Streamlit.")
+    if "normative_chat" not in st.session_state:
+        st.session_state.normative_chat = []
+    for message in st.session_state.normative_chat:
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
+            if message.get("sources"):
+                with st.expander("Fuentes normativas"):
+                    for i, source in enumerate(message["sources"], 1):
+                        name = source.get("norm_type") or "Norma"
+                        number = source.get("norm_number") or source.get("filename") or ""
+                        url = source.get("source_url") or source.get("official_source_url")
+                        st.write(f"[{i}] {name} {number} · Art. {source.get('article_number')} · {source.get('jurisdiction', '')}")
+                        if url:
+                            st.link_button("Abrir fuente", url)
+                        else:
+                            st.caption("Sin enlace oficial catalogado.")
+    question = st.chat_input("Ej.: ¿Qué altura puedo construir en mi terreno?", disabled=not bool(api_key))
+    if question:
+        history = [{"role": m["role"], "content": m["content"]} for m in st.session_state.normative_chat]
+        st.session_state.normative_chat.append({"role":"user","content":question})
+        try:
+            with st.spinner("Interpretando la consulta y revisando la normativa..."):
+                result = consult(question, history, api_key, search_articles, model)
+            st.session_state.normative_chat.append({"role":"assistant","content":result["answer"],"sources":result["sources"]})
+        except AssistantError as exc:
+            st.session_state.normative_chat.pop()
+            st.error(str(exc))
+        except Exception:
+            st.session_state.normative_chat.pop()
+            st.error("No se pudo completar la consulta. Verificá la conexión con la biblioteca y reintentá.")
+        st.rerun()
+
+elif section == "Inicio":
     st.markdown("""
     <div class="hero">
       <div class="eyebrow">Normativa urbana y edilicia · Argentina</div>
-      <h2>Encontrá la norma que necesitás.</h2>
+      <h2>Consultá la normativa como un arquitecto.</h2>
       <p>Consultá documentos, artículos y fuentes oficiales de CABA y Provincia de Buenos Aires. Accedé al texto de origen y revisá su procedencia.</p>
     </div>
     """, unsafe_allow_html=True)
@@ -121,7 +161,7 @@ if section == "Inicio":
     cards = st.columns(3)
     with cards[0]:
         st.markdown('<div class="section-card"><h3>⌕ &nbsp; Buscar normativa</h3><p>Encontrá artículos y fragmentos por tema, palabra o número de artículo.</p></div>', unsafe_allow_html=True)
-        st.button("Ir a la búsqueda", type="primary", use_container_width=True, key="home_search", on_click=lambda: st.session_state.update({"workspace_nav": "Consulta documental"}))
+        st.button("Ir a la búsqueda", type="primary", use_container_width=True, key="home_search", on_click=lambda: st.session_state.update({"workspace_nav": "Asistente normativo"}))
     with cards[1]:
         st.markdown('<div class="section-card"><h3>↗ &nbsp; Fuentes oficiales</h3><p>Localizá portales públicos y consultá normativa publicada en línea.</p></div>', unsafe_allow_html=True)
         st.button("Consultar fuentes", use_container_width=True, key="home_sources", on_click=lambda: st.session_state.update({"workspace_nav": "Consulta normativa en línea"}))

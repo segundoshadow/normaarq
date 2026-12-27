@@ -168,6 +168,27 @@ elif section == "Fuentes y criterios":
     st.markdown("- **Digesto o texto consolidado:** facilita lectura sistematizada, pero comprobar alcance, fecha de corte y normas posteriores.")
     st.markdown("- **Portal temático:** sirve como índice de códigos y anexos; revisar modificatorias y reglamentaciones.")
     
+
+    st.divider()
+    st.markdown("### Alcance y criterios")
+    st.markdown("### Criterios de trabajo")
+    st.markdown("""
+- **Trazabilidad:** cada respuesta normativa deberá identificar norma, artículo, versión y página.
+- **Vigencia:** diferenciar texto original, modificatorias, textos ordenados y derogaciones.
+- **Jurisdicción:** separar CABA, Provincia de Buenos Aires y, en etapas posteriores, municipios y otras provincias.
+- **Transparencia:** distinguir texto normativo, interpretación y dato pendiente de verificación.
+- **Cálculos:** explicitar fórmulas, supuestos y superficies computables.
+    """)
+    st.markdown("### Limitaciones actuales")
+    st.markdown("""
+- La recuperación documental utiliza búsqueda de texto en PostgreSQL; el asistente emplea un modelo de IA para interpretar la consulta y redactar una respuesta a partir del material recuperado. La relevancia de los resultados no garantiza exhaustividad.
+- No hay OCR para documentos escaneados.
+- No existe verificación automática de vigencia ni reconstrucción de cadenas de modificatorias. La consulta en línea localiza fuentes oficiales, pero no certifica exhaustividad.
+- Los cálculos son aritméticos y no reemplazan el análisis de cada código.
+- El almacenamiento documental utiliza Supabase y un bucket privado; antes de usarlo como archivo profesional crítico deben implementarse y probarse copias de seguridad y recuperación.
+    """)
+    st.info("NormaArq es una herramienta de apoyo. No constituye dictamen legal, certificación urbanística ni reemplaza la revisión profesional de las fuentes oficiales.")
+
 elif section == "Biblioteca normativa":
     page_header("FUENTES Y DOCUMENTACIÓN", "Biblioteca normativa", "Explorá los documentos incorporados y contrastá su estado con las fuentes oficiales.")
     try:
@@ -641,23 +662,3 @@ elif section == "Biblioteca normativa":
 
 
 
-
-else:
-    page_header("PLATAFORMA", "Alcance y criterios", "Una herramienta de apoyo para investigación normativa y análisis preliminar de proyectos.")
-    st.markdown("### Criterios de trabajo")
-    st.markdown("""
-- **Trazabilidad:** cada respuesta normativa deberá identificar norma, artículo, versión y página.
-- **Vigencia:** diferenciar texto original, modificatorias, textos ordenados y derogaciones.
-- **Jurisdicción:** separar CABA, Provincia de Buenos Aires y, en etapas posteriores, municipios y otras provincias.
-- **Transparencia:** distinguir texto normativo, interpretación y dato pendiente de verificación.
-- **Cálculos:** explicitar fórmulas, supuestos y superficies computables.
-    """)
-    st.markdown("### Limitaciones actuales")
-    st.markdown("""
-- La búsqueda documental utiliza texto completo en español de PostgreSQL y ordena coincidencias por relevancia. No interpreta jurídicamente los documentos ni utiliza todavía un modelo de IA.
-- No hay OCR para documentos escaneados.
-- No existe verificación automática de vigencia ni reconstrucción de cadenas de modificatorias. La consulta en línea localiza fuentes oficiales, pero no certifica exhaustividad.
-- Los cálculos son aritméticos y no reemplazan el análisis de cada código.
-- El almacenamiento documental utiliza Supabase y un bucket privado; antes de usarlo como archivo profesional crítico deben implementarse y probarse copias de seguridad y recuperación.
-    """)
-    st.info("NormaArq es una herramienta de apoyo. No constituye dictamen legal, certificación urbanística ni reemplaza la revisión profesional de las fuentes oficiales.")

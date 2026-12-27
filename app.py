@@ -106,7 +106,7 @@ with st.sidebar:
 st.markdown('<div class="small-note">ARGENTINA &nbsp; / &nbsp; CABA + PROVINCIA DE BUENOS AIRES</div>', unsafe_allow_html=True)
 
 if section == "Asistente normativo":
-    page_header("ASISTENTE NORMATIVO", "¿Qué necesitás resolver?", "Consultá en lenguaje natural. Las respuestas se fundamentan en los artículos incorporados a NormaArq.")
+    page_header("ASISTENTE NORMATIVO", "¿Qué necesitás resolver?", "Consultá en lenguaje natural. NormaArq interpreta tu pregunta, busca en la biblioteca y, si hace falta, consulta fuentes oficiales en línea.")
     cfg = st.secrets.get("llm", {})
     api_key = cfg.get("api_key")
     model = cfg.get("model", DEFAULT_MODEL)

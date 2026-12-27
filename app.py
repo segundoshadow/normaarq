@@ -312,8 +312,27 @@ elif section == "Consulta documental":
     st.caption("Consejo: para un número como «52 bis», elegí «Artículos registrados». Para buscar un tema o concepto, elegí «Páginas de documentos». Contrastá siempre el resultado con la fuente oficial.")
 
 elif section == "Biblioteca normativa":
+    page_header("FUENTES Y DOCUMENTACIÓN", "Biblioteca normativa", "Explorá los documentos incorporados y contrastá su estado con las fuentes oficiales.")
+    try:
+        documents, page_counts = list_documents()
+        jurisdiction_filter = st.selectbox("Jurisdicción", ["Todas", "CABA", "Provincia de Buenos Aires", "Otra"], key="public_library_jurisdiction")
+        visible_docs = [d for d in documents if jurisdiction_filter == "Todas" or d.get("jurisdiction") == jurisdiction_filter]
+        if not visible_docs:
+            st.info("No hay documentos incorporados para esta jurisdicción.")
+        for doc in visible_docs:
+            label = f'{doc.get("norm_type") or "Documento"} {doc.get("norm_number") or doc.get("filename")}'
+            with st.expander(f'{label} · {doc.get("jurisdiction", "")}'):
+                st.write(f'Archivo: {doc.get("filename")}')
+                st.write(f'Estado declarado: {doc.get("status") or "Sin verificar"}')
+                url = doc.get("source_url") or doc.get("official_source_url")
+                if url:
+                    st.link_button("Abrir fuente oficial", url)
+                else:
+                    st.caption("Sin enlace oficial catalogado.")
+    except Exception as exc:
+        st.error(f"No se pudo cargar la biblioteca: {type(exc).__name__}")
     if not st.session_state.get("admin_authenticated"):
-        st.error("Acceso restringido. Iniciá sesión como administrador desde la barra lateral.")
+        st.caption("La incorporación y edición de documentos requiere acceso de administrador.")
     else:
         page_header("FUENTES Y DOCUMENTACIÓN", "Biblioteca normativa", "Incorporá documentos y registrá sus datos de identificación y procedencia.")
         with st.form("upload_form", clear_on_submit=True):

@@ -47,6 +47,21 @@ class AssistantTests(unittest.TestCase):
         self.assertEqual(result["answer"], "Respuesta [1]")
         self.assertIn("Texto", calls[1][-1]["content"])
 
+
+    def test_no_evidence_response_is_jurisdiction_neutral(self):
+        from normative_assistant import answer
+        result = answer(
+            "¿Qué puedo construir?",
+            [],
+            {"jurisdiction": "Provincia de Buenos Aires", "searches": ["altura máxima", "usos admitidos"], "clarification": None},
+            [],
+            "key",
+        )
+        self.assertIn("Provincia de Buenos Aires", result)
+        self.assertIn("altura máxima", result)
+        self.assertIn("no significa que la normativa no exista", result)
+        self.assertNotIn("CABA", result)
+
     def test_invalid_plan_fails_closed(self):
         with self.assertRaises(AssistantError):
             interpret("consulta", [], "key", llm=lambda *args: "no es JSON")

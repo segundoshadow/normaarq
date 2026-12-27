@@ -34,7 +34,7 @@ class AssistantTests(unittest.TestCase):
             return '{"jurisdiction":"CABA","searches":["altura"],"clarification":null}'
         result = consult("altura en CABA", [], "key", lambda *args: [], llm=llm)
         self.assertEqual(len(calls), 1)
-        self.assertIn("No encontré", result["answer"])
+        self.assertIn("Todavía no encontré", result["answer"])
 
     def test_evidence_is_passed_to_model(self):
         calls = []
@@ -53,3 +53,18 @@ class AssistantTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ConversationFallbackTests(unittest.TestCase):
+    def test_neighborhood_followup_asks_only_for_address(self):
+        history = [
+            {"role": "user", "content": "¿Qué altura máxima puedo construir en un terreno ubicado en CABA?"},
+            {"role": "assistant", "content": "¿En qué barrio está?"},
+        ]
+        result = consult(
+            "Villa Ortúzar", history, "key",
+            lambda *args: [],
+            llm=lambda *args: '{"jurisdiction":"CABA","searches":["altura máxima"],"clarification":null}',
+        )
+        self.assertIn("calle y altura", result["answer"])
+        self.assertNotIn("zonificación", result["answer"])

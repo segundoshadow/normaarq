@@ -110,6 +110,20 @@ def _ddg_html_search(query: str, domain: str, session: requests.Session) -> list
     return found
 
 
+# Vocabulario de necesidades profesionales, independiente de números de normas.
+_TOPIC_TERMS = (
+    (("cuanto puedo construir", "superficie edificable", "metros puedo construir", "edificabilidad"), ("edificabilidad", "factor de ocupacion total", "ocupacion del suelo")),
+    (("subdividir", "parcelamiento", "dividir un lote"), ("subdivision parcelaria", "parcela minima frente minimo")),
+    (("retiro", "retiros"), ("retiros obligatorios", "linea de edificacion")),
+    (("altura maxima", "cuantos pisos", "altura puedo"), ("altura maxima edificacion", "plano limite")),
+    (("vivienda multifamiliar", "varias viviendas", "varios departamentos"), ("usos admitidos vivienda multifamiliar",)),
+)
+
+def _topic_queries(query: str) -> list[str]:
+    return [term for triggers, terms in _TOPIC_TERMS
+            if any(trigger in query for trigger in triggers) for term in terms]
+
+
 def _query_variants(query: str) -> list[str]:
     """Genera consultas equivalentes para tolerar formato, puntuación y escritura."""
     import re
@@ -127,21 +141,13 @@ def _query_variants(query: str) -> list[str]:
     if plain and plain.casefold() not in {v.casefold() for v in variants}:
         variants.append(plain)
 
-    # Para referencias del tipo 8912/77, probar también el número aislado
-    # y el año completo: muchos portales no indexan el formato abreviado.
-    references = re.findall(r"(?<!\d)(\d{3,6})\s*/\s*(\d{2,4})(?!\d)", raw)
-    for number, year in references:
-        full_year = ("19" + year) if len(year) == 2 else year
-        for candidate in (f"{number}/{year}", number, f"{number} {full_year}"):
-            if candidate.casefold() not in {v.casefold() for v in variants}:
-                variants.append(candidate)
-
     # Búsqueda sin acentos y en minúsculas como respaldo para índices inconsistentes.
     folded = unicodedata.normalize("NFKD", plain or raw)
     folded = "".join(ch for ch in folded if not unicodedata.combining(ch)).casefold()
     if folded and folded.casefold() not in {v.casefold() for v in variants}:
         variants.append(folded)
-    return variants[:5]
+    variants.extend(_topic_queries(folded))
+    return list(dict.fromkeys(variants))[:8]
 
 
 def _search_domain(query: str, domain: str, session: requests.Session) -> tuple[list[dict], list[str]]:
@@ -213,47 +219,6 @@ def _extract_source(url: str, session: requests.Session, jurisdiction: str) -> t
     return "HTML", main.get_text("\n", strip=True)[:18000]
 
 
-# Registro curado de normas de alta demanda. No depende de buscadores externos.
-_CURATED_SOURCES = (
-    {
-        "jurisdiction": "Provincia de Buenos Aires",
-        "title": "Decreto-Ley 8912/1977 · Ordenamiento territorial y uso del suelo",
-        "url": "https://normas.gba.gob.ar/ar-b/decreto-ley/1977/8912/1102",
-        "text_url": "https://normas.gba.gob.ar/documentos/5B3DztjV.html",
-        "number": "8912",
-        "year": "1977",
-        "keywords": ("ordenamiento territorial", "uso del suelo", "decreto ley"),
-    },
-)
-
-
-def _curated_matches(query: str, jurisdictions: list[str]) -> list[tuple[str, dict]]:
-    import re
-    import unicodedata
-
-    normalized = unicodedata.normalize("NFKD", query.casefold())
-    normalized = "".join(c for c in normalized if not unicodedata.combining(c))
-    words = re.findall(r"[a-z0-9]+", normalized)
-    wordset = set(words)
-    matches = []
-    for source in _CURATED_SOURCES:
-        if source["jurisdiction"] not in jurisdictions:
-            continue
-        number = source["number"]
-        exact_number = number in wordset
-        topic = any(keyword in normalized for keyword in source["keywords"][:2])
-        if not (exact_number or topic):
-            continue
-        snippet = "Registro oficial SINDMA. Abrir el texto actualizado: " + source["text_url"]
-        matches.append((source["jurisdiction"], {
-            "title": source["title"],
-            "url": source["url"],
-            "snippet": snippet,
-            "provider": "Registro oficial curado",
-        }))
-    return matches
-
-
 def search_official_sources(query: str, jurisdiction: str = "Todas", max_results: int = 8) -> dict:
     """Busca fuentes oficiales y devuelve resultados, errores y diagnóstico por proveedor."""
     query = (query or "").strip()
@@ -270,21 +235,14 @@ def search_official_sources(query: str, jurisdiction: str = "Todas", max_results
     jurisdictions = list(OFFICIAL_DOMAINS) if jurisdiction == "Todas" else [jurisdiction]
     session = requests.Session()
     session.headers.update(HEADERS)
-    candidates = _curated_matches(query, jurisdictions)
+    candidates = []
     diagnostics, errors, searched_domains = [], [], []
-    if candidates:
-        searched_domains.append("normas.gba.gob.ar")
-        diagnostics.append("Registro oficial curado: " + str(len(candidates)) + " resultado(s)")
-
-    # Si existe una coincidencia directa, evitar depender de índices externos.
-    # Para consultas no cubiertas, mantener la búsqueda externa como respaldo.
-    if not candidates:
-        for jur in jurisdictions:
-            for domain in OFFICIAL_DOMAINS.get(jur, []):
-                searched_domains.append(domain)
-                items, domain_diagnostics = _search_domain(query, domain, session)
-                candidates.extend((jur, item) for item in items)
-                diagnostics.extend(domain_diagnostics)
+    for jur in jurisdictions:
+        for domain in OFFICIAL_DOMAINS.get(jur, []):
+            searched_domains.append(domain)
+            items, domain_diagnostics = _search_domain(query, domain, session)
+            candidates.extend((jur, item) for item in items)
+            diagnostics.extend(domain_diagnostics)
 
     results, seen = [], set()
     for jur, item in candidates:

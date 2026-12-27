@@ -2,14 +2,14 @@
 import json
 import requests
 
-API_URL = "https://api.groq.com/openai/v1/chat/completions"
-DEFAULT_MODEL = "openai/gpt-oss-120b"
+API_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+DEFAULT_MODEL = "gemini-2.5-flash"
 
 class AssistantError(Exception):
     pass
 
 def complete(messages, api_key, model=DEFAULT_MODEL, json_mode=False):
-    payload = {"model": model, "messages": messages, "temperature": 0, "max_completion_tokens": 1200}
+    payload = {"model": model, "messages": messages, "temperature": 0, "max_tokens": 1200}
     if json_mode:
         payload["response_format"] = {"type": "json_object"}
     try:

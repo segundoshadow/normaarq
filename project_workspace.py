@@ -218,7 +218,10 @@ def render_project_workspace(consult, api_key, model):
             if message.get("sources"):
                 with st.expander("Fuentes normativas"):
                     for i, source in enumerate(message["sources"], 1):
-                        label = f'{source.get("norm_type") or "Norma"} {source.get("norm_number") or source.get("filename") or ""} · Art. {source.get("article_number") or "s/n"}'
+                        if source.get("source_kind") == "online":
+                            label = source.get("article_title") or "Fuente oficial en línea"
+                        else:
+                            label = f'{source.get("norm_type") or "Norma"} {source.get("norm_number") or source.get("filename") or ""} · Art. {source.get("article_number") or "s/n"}'
                         st.write(f'[{i}] {label}')
                         url = source.get("source_url") or source.get("official_source_url")
                         if url:

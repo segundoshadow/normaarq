@@ -392,3 +392,29 @@ def search_articles(query, jurisdiction="Todas", limit=20):
         "max_results": max(1, min(int(limit), 50)),
     }).execute()
     return response.data or []
+
+
+def load_single_architect_workspace():
+    """Carga el espacio de trabajo único de NormaArq desde Supabase."""
+    rows = get_client().table("workspace_state").select("payload").eq("id", 1).limit(1).execute().data or []
+    if not rows:
+        return {"projects": [], "active_project": None}
+    payload = rows[0].get("payload")
+    if not isinstance(payload, dict):
+        return {"projects": [], "active_project": None}
+    projects = payload.get("projects")
+    return {
+        "projects": projects if isinstance(projects, list) else [],
+        "active_project": payload.get("active_project"),
+    }
+
+
+def save_single_architect_workspace(projects, active_project=None):
+    """Guarda el espacio de trabajo único; no requiere cuentas ni login."""
+    if not isinstance(projects, list):
+        raise ValueError("El listado de obras debe ser una lista.")
+    payload = {"projects": projects, "active_project": active_project}
+    get_client().table("workspace_state").upsert({
+        "id": 1, "payload": payload, "updated_at": datetime.now(timezone.utc).isoformat()
+    }, on_conflict="id").execute()
+    return True

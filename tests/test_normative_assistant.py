@@ -57,7 +57,7 @@ class AssistantTests(unittest.TestCase):
             return '{"jurisdiction":"CABA","searches":["altura"],"clarification":null}'
         result = consult("altura en CABA", [], "key", lambda *args: [], llm=llm, online_search=lambda *args: {"results": []})
         self.assertEqual(len(calls), 1)
-        self.assertIn("Todavía no encontré", result["answer"])
+        self.assertIn("no encontré artículos", result["answer"].lower())
 
     def test_evidence_is_passed_to_model(self):
         calls = []
@@ -107,7 +107,7 @@ class ConversationFallbackTests(unittest.TestCase):
         )
         self.assertNotIn("calle y altura", result["answer"])
         self.assertIn("altura", result["answer"].lower())
-        self.assertIn("lote concreto", result["answer"])
+        self.assertIn("no significa que la normativa no exista", result["answer"])
         self.assertNotIn("zonificación", result["answer"])
 
 

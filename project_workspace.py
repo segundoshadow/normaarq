@@ -1,0 +1,139 @@
+"""Workspace sencillo por obra; datos aislados por sesión hasta incorporar autenticación."""
+from __future__ import annotations
+
+import folium
+import streamlit as st
+from streamlit_folium import st_folium
+
+DEFAULT_CENTER = (-34.6037, -58.3816)
+
+
+def _init_state():
+    if "normaarq_projects" not in st.session_state:
+        st.session_state.normaarq_projects = []
+    if "normaarq_active_project" not in st.session_state:
+        st.session_state.normaarq_active_project = None
+
+
+def render_project_workspace(consult, api_key, model):
+    _init_state()
+    st.markdown('<div class="kicker">ESPACIO DE TRABAJO</div><h1 class="page-title">Mis obras</h1><p class="page-intro">Cada obra reúne su ubicación, datos del terreno y consultas normativas.</p>', unsafe_allow_html=True)
+
+    with st.expander("＋ Crear una obra", expanded=not bool(st.session_state.normaarq_projects)):
+        with st.form("new_project_form", clear_on_submit=True):
+            name = st.text_input("Nombre de la obra", placeholder="Ej.: Edificio Villa Ortúzar")
+            c1, c2 = st.columns(2)
+            with c1:
+                jurisdiction = st.selectbox("Jurisdicción", ["CABA", "Provincia de Buenos Aires"])
+                address = st.text_input("Dirección o referencia", placeholder="Calle, altura, localidad")
+            with c2:
+                width = st.number_input("Ancho del terreno (m)", min_value=0.0, max_value=10000.0, value=0.0, step=0.1)
+                depth = st.number_input("Largo del terreno (m)", min_value=0.0, max_value=10000.0, value=0.0, step=0.1)
+            create = st.form_submit_button("Crear obra", type="primary")
+        if create:
+            if not name.strip():
+                st.warning("Poné un nombre para identificar la obra.")
+            else:
+                project = {
+                    "id": str(len(st.session_state.normaarq_projects) + 1) + "-" + name.strip(),
+                    "name": name.strip(), "jurisdiction": jurisdiction,
+                    "address": address.strip(), "width": width or None, "depth": depth or None,
+                    "lat": None, "lon": None, "chat": [],
+                }
+                st.session_state.normaarq_projects.append(project)
+                st.session_state.normaarq_active_project = project["id"]
+                st.rerun()
+
+    projects = st.session_state.normaarq_projects
+    if not projects:
+        st.info("Todavía no hay obras. Creá una para guardar allí las consultas y la ubicación del terreno.")
+        return
+
+    ids = [p["id"] for p in projects]
+    active_id = st.selectbox(
+        "Obra activa", ids,
+        index=ids.index(st.session_state.normaarq_active_project)
+        if st.session_state.normaarq_active_project in ids else 0,
+        format_func=lambda value: next(p["name"] for p in projects if p["id"] == value),
+        key="normaarq_project_selector",
+    )
+    st.session_state.normaarq_active_project = active_id
+    project = next(p for p in projects if p["id"] == active_id)
+
+    st.markdown("### " + project["name"])
+    details = [project["jurisdiction"]]
+    if project.get("address"):
+        details.append(project["address"])
+    if project.get("width") and project.get("depth"):
+        details.append(f'{project["width"]:g} × {project["depth"]:g} m')
+    st.caption(" · ".join(details))
+
+    left, right = st.columns([1, 1])
+    with left:
+        st.markdown("**Ubicación del terreno**")
+        st.caption("Acercate al lote y hacé clic en el mapa para marcar su ubicación aproximada.")
+        center = (project.get("lat"), project.get("lon")) if project.get("lat") is not None else DEFAULT_CENTER
+        zoom = 17 if project.get("lat") is not None else 12
+        map_obj = folium.Map(location=center, zoom_start=zoom, control_scale=True)
+        if project.get("lat") is not None:
+            folium.Marker([project["lat"], project["lon"]], tooltip=project["name"]).add_to(map_obj)
+        map_result = st_folium(map_obj, height=350, width=None, key=f'map_{project["id"]}', returned_objects=["last_clicked"])
+        clicked = map_result.get("last_clicked") if map_result else None
+        if clicked:
+            project["lat"], project["lon"] = clicked["lat"], clicked["lng"]
+            st.success(f'Ubicación guardada: {project["lat"]:.6f}, {project["lon"]:.6f}')
+        elif project.get("lat") is not None:
+            st.caption(f'Coordenadas guardadas: {project["lat"]:.6f}, {project["lon"]:.6f}')
+        else:
+            st.caption("Todavía no se marcó una ubicación.")
+    with right:
+        st.markdown("**Datos de la obra**")
+        new_address = st.text_input("Dirección / referencia", value=project.get("address", ""), key=f'addr_{project["id"]}')
+        a, b = st.columns(2)
+        with a:
+            new_width = st.number_input("Ancho (m)", min_value=0.0, value=float(project.get("width") or 0), step=0.1, key=f'w_{project["id"]}')
+        with b:
+            new_depth = st.number_input("Largo (m)", min_value=0.0, value=float(project.get("depth") or 0), step=0.1, key=f'd_{project["id"]}')
+        project["address"] = new_address
+        project["width"] = new_width or None
+        project["depth"] = new_depth or None
+        if project.get("lat") is not None:
+            st.link_button("Ver ubicación en OpenStreetMap", f'https://www.openstreetmap.org/?mlat={project["lat"]}&mlon={project["lon"]}#map=18/{project["lat"]}/{project["lon"]}')
+        if st.button("Eliminar esta obra", key=f'del_{project["id"]}'):
+            st.session_state.normaarq_projects = [p for p in projects if p["id"] != active_id]
+            st.session_state.normaarq_active_project = None
+            st.rerun()
+
+    st.divider()
+    st.markdown("### Consultar sobre esta obra")
+    st.caption("NormaArq incorpora automáticamente la ubicación y las medidas conocidas al contexto de cada consulta.")
+    for message in project["chat"]:
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
+            if message.get("sources"):
+                with st.expander("Fuentes normativas"):
+                    for i, source in enumerate(message["sources"], 1):
+                        label = f'{source.get("norm_type") or "Norma"} {source.get("norm_number") or source.get("filename") or ""} · Art. {source.get("article_number") or "s/n"}'
+                        st.write(f'[{i}] {label}')
+                        url = source.get("source_url") or source.get("official_source_url")
+                        if url:
+                            st.markdown(f'[Abrir fuente oficial]({url})')
+    question = st.chat_input("Ej.: ¿Qué altura puedo construir acá?", key=f'project_chat_{project["id"]}', disabled=not bool(api_key))
+    if question:
+        history = [{"role": m["role"], "content": m["content"]} for m in project["chat"]]
+        context = (
+            f'Contexto de la obra: {project["name"]}. Jurisdicción: {project["jurisdiction"]}. '
+            f'Dirección: {project.get("address") or "no informada"}. '
+            f'Terreno: {project.get("width") or "sin dato"} m de ancho por {project.get("depth") or "sin dato"} m de largo. '
+            f'Coordenadas aproximadas: {project.get("lat")}, {project.get("lon")}. '
+            'Usá estos datos como contexto, pero no deduzcas zonificación ni normativa únicamente de las coordenadas. '
+        )
+        project["chat"].append({"role": "user", "content": question})
+        try:
+            with st.spinner("Revisando la normativa para esta obra..."):
+                result = consult(context + "Consulta del arquitecto: " + question, history, api_key, __import__("storage").search_articles, model)
+            project["chat"].append({"role": "assistant", "content": result["answer"], "sources": result["sources"]})
+        except Exception as exc:
+            project["chat"].pop()
+            st.error(f"No se pudo completar la consulta: {type(exc).__name__}")
+        st.rerun()

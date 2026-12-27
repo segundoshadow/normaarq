@@ -227,6 +227,7 @@ def create_backup_archive():
     articles = _backup_rows(client, "document_articles", "id")
     families = _backup_rows(client, "normative_families", "id")
     versions = _backup_rows(client, "normative_versions", "id")
+    workspace = _backup_rows(client, "workspace_state", "id")
     manifest = {
         "application": "NormaArq",
         "format_version": 2,
@@ -237,6 +238,7 @@ def create_backup_archive():
         "articles": len(articles),
         "families": len(families),
         "versions": len(versions),
+        "workspace_records": len(workspace),
         "note": "Respaldo lógico. No contiene credenciales ni configuración de Supabase.",
     }
     buffer = io.BytesIO()
@@ -248,6 +250,7 @@ def create_backup_archive():
         archive.writestr("document_articles.json", json.dumps(articles, ensure_ascii=False, indent=2, default=str))
         archive.writestr("normative_families.json", json.dumps(families, ensure_ascii=False, indent=2, default=str))
         archive.writestr("normative_versions.json", json.dumps(versions, ensure_ascii=False, indent=2, default=str))
+        archive.writestr("workspace_state.json", json.dumps(workspace, ensure_ascii=False, indent=2, default=str))
         for document in documents:
             path = document.get("storage_path")
             if not path:

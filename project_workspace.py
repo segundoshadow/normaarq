@@ -134,8 +134,14 @@ def render_project_workspace(consult, api_key, model):
             folium.Marker([project["lat"], project["lon"]], tooltip=project["name"]).add_to(map_obj)
         map_result = st_folium(map_obj, height=350, width=None, key=f'map_{project["id"]}', returned_objects=["last_clicked"])
         clicked = map_result.get("last_clicked") if map_result else None
-        if clicked:
+        previous_click = project.get("_last_map_click")
+        if clicked and (
+            previous_click is None
+            or clicked["lat"] != previous_click[0]
+            or clicked["lng"] != previous_click[1]
+        ):
             project["lat"], project["lon"] = clicked["lat"], clicked["lng"]
+            project["_last_map_click"] = [clicked["lat"], clicked["lng"]]
             try:
                 _save_state()
             except Exception as exc:

@@ -3,19 +3,25 @@ from pathlib import Path
 from unittest.mock import patch
 from streamlit.testing.v1 import AppTest
 
+APP = str(Path(__file__).resolve().parents[1] / "app.py")
+
 class AppSmokeTests(unittest.TestCase):
-    def test_home_and_search(self):
-        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=20)
+    def test_workspace_and_library(self):
+        app = AppTest.from_file(APP, default_timeout=20)
         app.secrets["security"] = {}
-        app.run()
+        app.secrets["llm"] = {}
+        with patch("project_workspace.load_single_architect_workspace", return_value={"projects": [], "active_project": None}), patch("storage.metrics", return_value=(0, 0, 0, 0)):
+            app.run()
         self.assertFalse(app.exception)
-        app.radio[0].set_value("Consulta normativa en línea").run()
+        self.assertEqual(app.radio[0].options, ["Espacio de trabajo", "Biblioteca normativa", "Fuentes y criterios"])
+        self.assertTrue(any("Consulta general" in h.value for h in app.get("heading")) or bool(app.get("chat_input")))
+        with patch("storage.list_documents", return_value=([], {})), patch("storage.metrics", return_value=(0, 0, 0, 0)):
+            app.radio[0].set_value("Biblioteca normativa").run()
         self.assertFalse(app.exception)
-        app.text_area[0].input("¿Cuánto puedo construir en mi terreno?")
-        with patch("storage.search_articles", return_value=[]), patch("online_normative.search_official_sources", return_value={"searched_at":"test","domains":[],"diagnostics":[],"errors":[],"results":[],"search_failed":False}):
-            app.button[0].click().run()
+        self.assertTrue(any("No hay documentos" in i.value for i in app.info))
+        with patch("storage.metrics", return_value=(0, 0, 0, 0)):
+            app.radio[0].set_value("Fuentes y criterios").run()
         self.assertFalse(app.exception)
-        self.assertTrue(any("No se encontraron" in w.value for w in app.warning))
 
 if __name__ == "__main__":
     unittest.main()

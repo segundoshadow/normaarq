@@ -12,7 +12,7 @@ La pantalla de inicio permite acceder a:
 - **Mis obras:** espacio de trabajo por proyecto con ubicación en mapa OpenStreetMap, datos del terreno y consultas normativas con contexto.
 - **Análisis de proyecto:** cálculos aritméticos preliminares sobre superficies y parcela.
 
-**Mis obras** está diseñada inicialmente para un único arquitecto. Las obras, ubicaciones y conversaciones se guardan en una tabla privada de Supabase y se recuperan entre sesiones; no requiere login. La migración `008_single_architect_workspace.sql` crea esa tabla.
+**Mis obras** está diseñada inicialmente para un único arquitecto. Las obras, ubicaciones y conversaciones se guardan en una tabla privada de Supabase y se recuperan entre sesiones; no requiere cuentas de usuario. El mapa usa OpenStreetMap y permite ubicar una dirección con geocodificación gratuita bajo demanda. Para CABA incluye un acceso a Ciudad 3D como consulta oficial complementaria. La migración `008_single_architect_workspace.sql` crea la tabla de persistencia.
 
 La sección **Biblioteca** es de administración y requiere contraseña. No debe compartirse el acceso administrativo con usuarios de prueba.
 

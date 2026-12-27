@@ -9,7 +9,10 @@ La pantalla de inicio permite acceder a:
 - **Consulta documental:** búsqueda por conceptos en páginas indexadas y por identificador en artículos registrados.
 - **Consulta normativa en línea:** localización de documentos y páginas en portales oficiales.
 - **Fuentes oficiales:** directorio de organismos y repositorios públicos.
+- **Mis obras:** espacio de trabajo por proyecto con ubicación en mapa OpenStreetMap, datos del terreno y consultas normativas con contexto.
 - **Análisis de proyecto:** cálculos aritméticos preliminares sobre superficies y parcela.
+
+La primera implementación de **Mis obras** conserva datos durante la sesión del navegador. La persistencia privada entre sesiones requiere autenticación de usuarios; no se almacenan obras en una tabla compartida.
 
 La sección **Biblioteca** es de administración y requiere contraseña. No debe compartirse el acceso administrativo con usuarios de prueba.
 

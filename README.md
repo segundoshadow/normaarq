@@ -12,7 +12,7 @@ La pantalla de inicio permite acceder a:
 - **Mis obras:** espacio de trabajo por proyecto con ubicación en mapa OpenStreetMap, datos del terreno y consultas normativas con contexto.
 - **Análisis de proyecto:** cálculos aritméticos preliminares sobre superficies y parcela.
 
-La primera implementación de **Mis obras** conserva datos durante la sesión del navegador. La persistencia privada entre sesiones requiere autenticación de usuarios; no se almacenan obras en una tabla compartida.
+**Mis obras** está diseñada inicialmente para un único arquitecto. Las obras, ubicaciones y conversaciones se guardan en una tabla privada de Supabase y se recuperan entre sesiones; no requiere login. La migración `008_single_architect_workspace.sql` crea esa tabla.
 
 La sección **Biblioteca** es de administración y requiere contraseña. No debe compartirse el acceso administrativo con usuarios de prueba.
 
@@ -36,7 +36,7 @@ No guardar credenciales en el repositorio ni compartirlas con usuarios de prueba
 ## Base de datos
 
 - Para una instalación nueva, ejecutar `supabase/schema.sql`.
-- Para una instalación existente, aplicar las migraciones en orden: `002` a `007`.
+- Para una instalación existente, aplicar las migraciones en orden: `002` a `008`.
 - La migración 007 habilita coincidencia exacta por número de artículo, incluidos sufijos como «bis».
 - Los documentos, páginas, artículos, relaciones y versiones se almacenan en Supabase; los PDF originales se guardan en un bucket privado.
 

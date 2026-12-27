@@ -230,7 +230,7 @@ def create_backup_archive():
     workspace = _backup_rows(client, "workspace_state", "id")
     manifest = {
         "application": "NormaArq",
-        "format_version": 2,
+        "format_version": 3,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "documents": len(documents),
         "pages": len(pages),

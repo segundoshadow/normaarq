@@ -56,7 +56,7 @@ if __name__ == "__main__":
 
 
 class ConversationFallbackTests(unittest.TestCase):
-    def test_neighborhood_followup_asks_only_for_address(self):
+    def test_neighborhood_followup_does_not_force_parcel_address(self):
         history = [
             {"role": "user", "content": "¿Qué altura máxima puedo construir en un terreno ubicado en CABA?"},
             {"role": "assistant", "content": "¿En qué barrio está?"},
@@ -66,7 +66,9 @@ class ConversationFallbackTests(unittest.TestCase):
             lambda *args: [],
             llm=lambda *args: '{"jurisdiction":"CABA","searches":["altura máxima"],"clarification":null}',
         )
-        self.assertIn("calle y altura", result["answer"])
+        self.assertNotIn("calle y altura", result["answer"])
+        self.assertIn("altura", result["answer"].lower())
+        self.assertIn("lote concreto", result["answer"])
         self.assertNotIn("zonificación", result["answer"])
 
 

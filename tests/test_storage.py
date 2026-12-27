@@ -14,7 +14,8 @@ class BackupTests(unittest.TestCase):
         get_client.return_value = client
         data = {"document_articles": [{"id": 1, "article_number": "52 bis"}],
                 "normative_families": [{"id": "family"}],
-                "normative_versions": [{"id": 2}]}
+                "normative_versions": [{"id": 2}],
+                "workspace_state": [{"id": 1, "payload": {"projects": [{"name": "Casa"}]}}]}
         def table(name):
             q = Mock()
             q.select.return_value.order.return_value.range.return_value.execute.return_value.data = data.get(name, [])
@@ -25,6 +26,7 @@ class BackupTests(unittest.TestCase):
             self.assertEqual(json.loads(z.read("document_articles.json"))[0]["article_number"], "52 bis")
             self.assertEqual(len(json.loads(z.read("normative_versions.json"))), 1)
         self.assertEqual(manifest["articles"], 1)
+        self.assertEqual(manifest["workspace_records"], 1)
         self.assertEqual(manifest["format_version"], 3)
 
     def test_backup_paginates_without_losing_rows(self):

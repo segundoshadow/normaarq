@@ -213,6 +213,47 @@ def _extract_source(url: str, session: requests.Session, jurisdiction: str) -> t
     return "HTML", main.get_text("\n", strip=True)[:18000]
 
 
+# Registro curado de normas de alta demanda. No depende de buscadores externos.
+_CURATED_SOURCES = (
+    {
+        "jurisdiction": "Provincia de Buenos Aires",
+        "title": "Decreto-Ley 8912/1977 · Ordenamiento territorial y uso del suelo",
+        "url": "https://normas.gba.gob.ar/ar-b/decreto-ley/1977/8912/1102",
+        "text_url": "https://normas.gba.gob.ar/documentos/5B3DztjV.html",
+        "number": "8912",
+        "year": "1977",
+        "keywords": ("ordenamiento territorial", "uso del suelo", "decreto ley"),
+    },
+)
+
+
+def _curated_matches(query: str, jurisdictions: list[str]) -> list[tuple[str, dict]]:
+    import re
+    import unicodedata
+
+    normalized = unicodedata.normalize("NFKD", query.casefold())
+    normalized = "".join(c for c in normalized if not unicodedata.combining(c))
+    words = re.findall(r"[a-z0-9]+", normalized)
+    wordset = set(words)
+    matches = []
+    for source in _CURATED_SOURCES:
+        if source["jurisdiction"] not in jurisdictions:
+            continue
+        number = source["number"]
+        exact_number = number in wordset
+        topic = any(keyword in normalized for keyword in source["keywords"][:2])
+        if not (exact_number or topic):
+            continue
+        snippet = "Registro oficial SINDMA. Abrir el texto actualizado: " + source["text_url"]
+        matches.append((source["jurisdiction"], {
+            "title": source["title"],
+            "url": source["url"],
+            "snippet": snippet,
+            "provider": "Registro oficial curado",
+        }))
+    return matches
+
+
 def search_official_sources(query: str, jurisdiction: str = "Todas", max_results: int = 8) -> dict:
     """Busca fuentes oficiales y devuelve resultados, errores y diagnóstico por proveedor."""
     query = (query or "").strip()
@@ -229,14 +270,21 @@ def search_official_sources(query: str, jurisdiction: str = "Todas", max_results
     jurisdictions = list(OFFICIAL_DOMAINS) if jurisdiction == "Todas" else [jurisdiction]
     session = requests.Session()
     session.headers.update(HEADERS)
-    candidates, diagnostics, errors, searched_domains = [], [], [], []
+    candidates = _curated_matches(query, jurisdictions)
+    diagnostics, errors, searched_domains = [], [], []
+    if candidates:
+        searched_domains.append("normas.gba.gob.ar")
+        diagnostics.append("Registro oficial curado: " + str(len(candidates)) + " resultado(s)")
 
-    for jur in jurisdictions:
-        for domain in OFFICIAL_DOMAINS.get(jur, []):
-            searched_domains.append(domain)
-            items, domain_diagnostics = _search_domain(query, domain, session)
-            candidates.extend((jur, item) for item in items)
-            diagnostics.extend(domain_diagnostics)
+    # Si existe una coincidencia directa, evitar depender de índices externos.
+    # Para consultas no cubiertas, mantener la búsqueda externa como respaldo.
+    if not candidates:
+        for jur in jurisdictions:
+            for domain in OFFICIAL_DOMAINS.get(jur, []):
+                searched_domains.append(domain)
+                items, domain_diagnostics = _search_domain(query, domain, session)
+                candidates.extend((jur, item) for item in items)
+                diagnostics.extend(domain_diagnostics)
 
     results, seen = [], set()
     for jur, item in candidates:

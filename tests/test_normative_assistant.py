@@ -68,3 +68,16 @@ class ConversationFallbackTests(unittest.TestCase):
         )
         self.assertIn("calle y altura", result["answer"])
         self.assertNotIn("zonificación", result["answer"])
+
+
+class FreeFormQueryTests(unittest.TestCase):
+    def test_terse_height_query_does_not_request_address_first(self):
+        captured = {}
+        def llm(messages, *args):
+            captured["system"] = messages[0]["content"]
+            return '{"jurisdiction":"CABA","searches":["altura máxima edificable CABA","unidad de edificabilidad","plano límite"],"clarification":null}'
+        plan = interpret("altura terrenos caba", [], "key", llm=llm)
+        self.assertEqual(plan["jurisdiction"], "CABA")
+        self.assertIsNone(plan["clarification"])
+        self.assertIn("consultas libres", captured["system"])
+        self.assertIn("no pidas dirección antes", captured["system"])

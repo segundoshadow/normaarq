@@ -81,7 +81,18 @@ def answer(question, history, plan, sources, api_key, model=DEFAULT_MODEL, llm=c
     if plan["clarification"]:
         return plan["clarification"]
     if not sources:
-        return "Entiendo que querés conocer la altura que permite la normativa de CABA. Todavía no encontré artículos suficientes en la biblioteca para darte una respuesta respaldada. Puedo empezar por explicarte cómo se determina y, si después querés saber el máximo de un lote concreto, te voy a pedir su ubicación."
+        jurisdiction = plan.get("jurisdiction") or "la jurisdicción indicada"
+        searched = ", ".join(plan.get("searches") or [])
+        return (
+            f"Entendí tu consulta sobre {jurisdiction}, pero todavía no encontré artículos "
+            "coincidentes en la biblioteca documental de NormaArq. Esto no significa que "
+            "la normativa no exista: significa que aún no tenemos evidencia incorporada "
+            "suficiente para responder con fundamento.\n\n"
+            f"Temas que intenté localizar: {searched or 'consulta general'}. "
+            "Podés probar con otra forma de expresar la necesidad o incorporar el documento "
+            "normativo correspondiente a la Biblioteca. No voy a completar la respuesta "
+            "con datos supuestos."
+        )
     evidence = []
     for i, row in enumerate(sources, 1):
         evidence.append({"ref": i, "articulo": row.get("article_number"), "titulo": row.get("article_title"), "norma": row.get("norm_type"), "numero": row.get("norm_number"), "jurisdiccion": row.get("jurisdiction"), "texto": str(row.get("content") or "")[:1200], "fuente": row.get("source_url") or row.get("official_source_url"), "pagina": row.get("page_start")})

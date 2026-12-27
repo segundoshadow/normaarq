@@ -8,6 +8,7 @@ from normative_assistant import consult, AssistantError, DEFAULT_MODEL
 from source_registry import OFFICIAL_SOURCES, CATALOG_CHECKED_AT
 from official_import import download_official_pdf, split_pdf_into_parts, OfficialDownloadError
 from html_normative import download_official_html, parse_article_units, validate_article_sequence, OfficialHtmlImportError
+from project_workspace import render_project_workspace
 from storage import (search_pages, metrics, list_documents, save_document, delete_document,
                      list_document_relations, save_document_relation, delete_document_relation,
                      create_backup_archive, list_normative_families, save_normative_family,
@@ -88,7 +89,7 @@ with st.sidebar:
     else:
         st.caption("Administración no configurada.")
 
-    navigation = ["Asistente normativo", "Inicio", "Consulta documental", "Consulta normativa en línea", "Fuentes oficiales", "Análisis de proyecto"]
+    navigation = ["Asistente normativo", "Mis obras", "Inicio", "Consulta documental", "Consulta normativa en línea", "Fuentes oficiales", "Análisis de proyecto"]
     if st.session_state.get("admin_authenticated"):
         navigation.append("Biblioteca")
     navigation.append("Acerca de")
@@ -761,6 +762,10 @@ elif section == "Biblioteca":
 
 
 
+
+elif section == "Mis obras":
+    cfg = st.secrets.get("llm", {})
+    render_project_workspace(consult, cfg.get("api_key"), cfg.get("model", DEFAULT_MODEL))
 
 elif section == "Análisis de proyecto":
     page_header("HERRAMIENTA DE PROYECTO", "Análisis preliminar", "Cargá los datos de una parcela y obtené relaciones aritméticas orientativas. No verifica indicadores urbanísticos.")

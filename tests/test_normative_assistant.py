@@ -1,7 +1,20 @@
 import unittest
-from normative_assistant import consult, interpret, retrieve, AssistantError
+from unittest.mock import patch, Mock
+from normative_assistant import consult, interpret, retrieve, complete, AssistantError
 
 class AssistantTests(unittest.TestCase):
+    @patch("normative_assistant.requests.post")
+    def test_gemini_transport(self, post):
+        response = Mock(ok=True, status_code=200)
+        response.json.return_value = {"choices":[{"message":{"content":"{}"}}]}
+        post.return_value = response
+        self.assertEqual(complete([{"role":"user","content":"test"}], "fake-key", json_mode=True), "{}")
+        args, kwargs = post.call_args
+        self.assertIn("generativelanguage.googleapis.com", args[0])
+        self.assertEqual(kwargs["json"]["model"], "gemini-2.5-flash")
+        self.assertEqual(kwargs["json"]["response_format"], {"type":"json_object"})
+        self.assertEqual(kwargs["headers"]["Authorization"], "Bearer fake-key")
+
     def test_missing_jurisdiction_does_not_search(self):
         def llm(*args):
             return '{"jurisdiction":null,"searches":["altura"],"clarification":"¿En qué jurisdicción?"}'

@@ -19,7 +19,14 @@ def complete(messages, api_key, model=DEFAULT_MODEL, json_mode=False):
     if response.status_code == 429:
         raise AssistantError("Se agotó temporalmente la cuota gratuita. Reintentá más tarde.")
     if not response.ok:
-        raise AssistantError(f"El proveedor del modelo respondió con error {response.status_code}. Revisá la configuración.")
+        # Mostrar el diagnóstico del proveedor sin exponer credenciales.
+        try:
+            detail = response.json().get("error", {}).get("message", "")
+        except (ValueError, AttributeError):
+            detail = ""
+        detail = str(detail).replace(api_key, "[CLAVE OCULTA]")[:500]
+        suffix = f" Detalle del proveedor: {detail}" if detail else ""
+        raise AssistantError(f"Gemini respondió HTTP {response.status_code}.{suffix}")
     try:
         return response.json()["choices"][0]["message"]["content"]
     except (ValueError, KeyError, IndexError) as exc:

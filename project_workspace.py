@@ -108,6 +108,8 @@ def render_project_workspace(consult, api_key, model):
         return
 
     ids = [p["id"] for p in projects]
+    if st.session_state.pop("normaarq_reset_selector", False):
+        st.session_state.pop("normaarq_project_selector", None)
     active_id = st.selectbox(
         "Obra activa", ids,
         index=ids.index(st.session_state.normaarq_active_project)
@@ -204,7 +206,7 @@ def render_project_workspace(consult, api_key, model):
         if st.button("Eliminar esta obra", key=f'del_{project["id"]}'):
             st.session_state.normaarq_projects = [p for p in projects if p["id"] != active_id]
             st.session_state.normaarq_active_project = None
-            st.session_state.pop("normaarq_project_selector", None)
+            st.session_state.normaarq_reset_selector = True
             try:
                 _save_state()
             except Exception as exc:

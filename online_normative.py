@@ -15,6 +15,7 @@ import requests
 from bs4 import BeautifulSoup
 from pypdf import PdfReader
 from source_registry import OFFICIAL_DOMAINS
+from needs_search import queries
 
 HEADERS = {
     "User-Agent": (
@@ -157,7 +158,7 @@ def _search_domain(query: str, domain: str, session: requests.Session) -> tuple[
         ("Bing RSS", _bing_rss_search),
         ("DuckDuckGo", _ddg_html_search),
     )
-    variants = _query_variants(query)
+    variants = queries(query)[:3]
     for provider_name, search_fn in providers:
         provider_count = 0
         provider_errors = []

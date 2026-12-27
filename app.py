@@ -3,6 +3,7 @@ import re, io, hmac
 from datetime import date, datetime
 from pypdf import PdfReader
 from online_normative import search_official_sources, _query_variants
+from needs_search import local_search
 from source_registry import OFFICIAL_SOURCES, CATALOG_CHECKED_AT
 from official_import import download_official_pdf, split_pdf_into_parts, OfficialDownloadError
 from html_normative import download_official_html, parse_article_units, validate_article_sequence, OfficialHtmlImportError
@@ -24,14 +25,7 @@ def find_pages(query, jurisdiction, limit):
 
 def search_local_needs(query, jurisdiction, limit=8):
     """Busca artículos incorporados por la consulta y sus conceptos equivalentes."""
-    found = {}
-    for variant in _query_variants(query):
-        for item in search_articles(variant, jurisdiction, limit):
-            key = (item.get("document_id"), item.get("article_number"), item.get("source_locator"))
-            found.setdefault(key, item)
-        if len(found) >= limit:
-            break
-    return list(found.values())[:limit]
+    return local_search(query, jurisdiction, limit, search_articles)
 
 
 def page_header(kicker, heading, intro):

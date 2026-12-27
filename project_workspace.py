@@ -18,6 +18,7 @@ def _init_state():
 def render_project_workspace(consult, api_key, model):
     _init_state()
     st.markdown('<div class="kicker">ESPACIO DE TRABAJO</div><h1 class="page-title">Mis obras</h1><p class="page-intro">Cada obra reúne su ubicación, datos del terreno y consultas normativas.</p>', unsafe_allow_html=True)
+    st.info("Prototipo: las obras y conversaciones se conservan durante esta sesión del navegador. La persistencia privada entre sesiones requiere incorporar acceso de usuario; no guardamos estos datos como información compartida.")
 
     with st.expander("＋ Crear una obra", expanded=not bool(st.session_state.normaarq_projects)):
         with st.form("new_project_form", clear_on_submit=True):

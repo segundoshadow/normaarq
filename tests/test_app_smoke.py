@@ -1,10 +1,11 @@
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 from streamlit.testing.v1 import AppTest
 
 class AppSmokeTests(unittest.TestCase):
     def test_home_and_search(self):
-        app = AppTest.from_file("app.py", default_timeout=20)
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=20)
         app.secrets["security"] = {}
         app.run()
         self.assertFalse(app.exception)

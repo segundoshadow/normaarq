@@ -2,7 +2,7 @@ import streamlit as st
 import re, io, hmac
 from datetime import date, datetime
 from pypdf import PdfReader
-from online_normative import search_official_sources
+from online_normative import search_official_sources, _query_variants
 from source_registry import OFFICIAL_SOURCES, CATALOG_CHECKED_AT
 from official_import import download_official_pdf, split_pdf_into_parts, OfficialDownloadError
 from html_normative import download_official_html, parse_article_units, validate_article_sequence, OfficialHtmlImportError
@@ -21,6 +21,18 @@ TEAL = "#2D7180"
 def find_pages(query, jurisdiction, limit):
     """Busca en PostgreSQL y devuelve resultados con sus metadatos de cita."""
     return search_pages(query, jurisdiction, limit)
+
+def search_local_needs(query, jurisdiction, limit=8):
+    """Busca artículos incorporados por la consulta y sus conceptos equivalentes."""
+    found = {}
+    for variant in _query_variants(query):
+        for item in search_articles(variant, jurisdiction, limit):
+            key = (item.get("document_id"), item.get("article_number"), item.get("source_locator"))
+            found.setdefault(key, item)
+        if len(found) >= limit:
+            break
+    return list(found.values())[:limit]
+
 
 def page_header(kicker, heading, intro):
     st.markdown(f'<div class="kicker">{kicker}</div><h1 class="page-title">{heading}</h1><p class="page-intro">{intro}</p>', unsafe_allow_html=True)
@@ -152,11 +164,31 @@ elif section == "Consulta normativa en línea":
     page_header("BÚSQUEDA EN PORTALES PÚBLICOS", "Consultar fuentes oficiales", "Buscá normas y requisitos en sitios oficiales de CABA y Provincia de Buenos Aires.")
     st.info("La búsqueda se realiza en cada consulta. El buscador externo ayuda a localizar documentos oficiales, pero no garantiza que todos los resultados estén indexados ni determina automáticamente la vigencia jurídica.")
     jur = st.selectbox("Jurisdicción a consultar", ["Todas", "CABA", "Provincia de Buenos Aires"], key="online_jurisdiction")
-    q = st.text_area("¿Qué norma, tema o requisito necesitás investigar?", placeholder="Ej.: altura máxima y retiros para una parcela en CABA; artículo de la Ley 8912; usos permitidos...", height=110, key="online_query")
+    q = st.text_area("¿Qué norma, tema o requisito necesitás investigar?", placeholder="Ej.: ¿Cuánto puedo construir en mi terreno? ¿Puedo subdividir este lote? ¿Qué retiros debo dejar?", height=110, key="online_query")
     if st.button("Buscar en fuentes oficiales", type="primary", key="online_search"):
         if not q.strip():
             st.warning("Escribí una consulta.")
         else:
+            with st.spinner("Buscando primero en la normativa incorporada..."):
+                try:
+                    local_results = search_local_needs(q, jur)
+                except Exception as exc:
+                    local_results = []
+                    st.warning(f"No se pudo consultar la biblioteca: {type(exc).__name__}")
+            if local_results:
+                st.subheader("Artículos de la normativa incorporada")
+                for item in local_results:
+                    citation = f"{item.get('norm_type') or 'Norma'} {item.get('norm_number') or item.get('filename')} · Art. {item.get('article_number')}"
+                    with st.expander(citation, expanded=True):
+                        st.write((item.get("content") or "")[:4000])
+                        st.caption(item.get("jurisdiction") or "")
+                        source = item.get("source_url") or item.get("official_source_url")
+                        if source:
+                            st.markdown(f"[Abrir fuente oficial]({source})")
+                        else:
+                            st.warning("Sin enlace oficial catalogado.")
+            else:
+                st.info("No se encontraron artículos en la biblioteca para esta consulta. Buscamos en portales oficiales como alternativa.")
             with st.spinner("Consultando dominios oficiales y recuperando documentos..."):
                 outcome = search_official_sources(q, jur, max_results=8)
             st.caption("Consulta ejecutada: " + outcome["searched_at"] + " · Dominios consultados: " + ", ".join(outcome["domains"]))

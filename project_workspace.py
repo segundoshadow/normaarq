@@ -1,13 +1,38 @@
-"""Workspace sencillo por obra; datos aislados por sesión hasta incorporar autenticación."""
+"""Espacio de trabajo persistente por obra para un único arquitecto."""
 from __future__ import annotations
 
 import folium
+import requests
 import streamlit as st
 from uuid import uuid4
 from storage import load_single_architect_workspace, save_single_architect_workspace
 from streamlit_folium import st_folium
 
 DEFAULT_CENTER = (-34.6037, -58.3816)
+
+
+@st.cache_data(ttl=86400, show_spinner=False)
+def geocode_address(address: str, jurisdiction: str):
+    """Geocodifica bajo demanda y cachea el resultado."""
+    address = (address or "").strip()
+    if len(address) < 4:
+        return None
+    area = "Ciudad Autónoma de Buenos Aires" if jurisdiction == "CABA" else "Provincia de Buenos Aires"
+    response = requests.get(
+        "https://nominatim.openstreetmap.org/search",
+        params={"q": f"{address}, {area}, Argentina", "format": "jsonv2", "limit": 1},
+        headers={
+            "User-Agent": "NormaArq/0.1 (https://github.com/segundoshadow/normaarq)",
+            "Accept-Language": "es",
+        },
+        timeout=12,
+    )
+    response.raise_for_status()
+    results = response.json()
+    if not results:
+        return None
+    return {"lat": float(results[0]["lat"]), "lon": float(results[0]["lon"]),
+            "label": results[0].get("display_name", address)}
 
 
 def _init_state():
@@ -34,10 +59,11 @@ def render_project_workspace(consult, api_key, model):
     _init_state()
     st.markdown('<div class="kicker">ESPACIO DE TRABAJO</div><h1 class="page-title">Mis obras</h1><p class="page-intro">Cada obra reúne su ubicación, datos del terreno y consultas normativas.</p>', unsafe_allow_html=True)
     if st.session_state.get("normaarq_workspace_error"):
-        st.error("No se pudo cargar el espacio de trabajo guardado en Supabase. Revisá que esté aplicada la migración 008.")
+        st.error("No se pudo cargar el espacio de trabajo guardado. Revisá que esté aplicada la migración 008.")
         st.caption(st.session_state.normaarq_workspace_error)
-    else:
-        st.caption("Tus obras y conversaciones se guardan automáticamente.")
+        st.info("Por seguridad, no habilitamos la edición hasta poder guardar los cambios.")
+        return
+    st.caption("Tus obras y conversaciones se guardan automáticamente.")
 
     with st.expander("＋ Crear una obra", expanded=not bool(st.session_state.normaarq_projects)):
         with st.form("new_project_form", clear_on_submit=True):
@@ -140,6 +166,23 @@ def render_project_workspace(consult, api_key, model):
                 _save_state()
             except Exception as exc:
                 st.error(f"No se pudieron guardar los datos de la obra: {type(exc).__name__}")
+        if st.button("Ubicar dirección en el mapa", key=f'geocode_{project["id"]}'):
+            if not new_address.strip():
+                st.warning("Primero indicá una dirección.")
+            else:
+                try:
+                    with st.spinner("Buscando la dirección..."):
+                        found = geocode_address(new_address, project["jurisdiction"])
+                    if found:
+                        project["lat"], project["lon"] = found["lat"], found["lon"]
+                        project["address"] = new_address
+                        _save_state()
+                        st.success("Ubicación aproximada encontrada. Podés ajustar el punto haciendo clic en el mapa.")
+                        st.rerun()
+                    else:
+                        st.warning("No encontramos esa dirección. Probá agregar calle, altura y localidad.")
+                except requests.RequestException as exc:
+                    st.error(f"No se pudo consultar el servicio de mapas: {type(exc).__name__}")
         if project.get("lat") is not None:
             st.link_button("Ver ubicación en OpenStreetMap", f'https://www.openstreetmap.org/?mlat={project["lat"]}&mlon={project["lon"]}#map=18/{project["lat"]}/{project["lon"]}')
         if st.button("Eliminar esta obra", key=f'del_{project["id"]}'):

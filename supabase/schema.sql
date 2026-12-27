@@ -381,3 +381,14 @@ $$;
 
 revoke all on function public.search_document_articles(text, text, integer) from public, anon, authenticated;
 grant execute on function public.search_document_articles(text, text, integer) to service_role;
+
+
+-- Espacio de trabajo persistente para una instalación de un único arquitecto.
+create table if not exists public.workspace_state (
+  id smallint primary key check (id = 1),
+  payload jsonb not null default '{"projects":[],"active_project":null}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public.workspace_state enable row level security;
+revoke all on public.workspace_state from public, anon, authenticated;
+grant select, insert, update, delete on public.workspace_state to service_role;

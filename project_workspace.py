@@ -4,11 +4,13 @@ from __future__ import annotations
 import folium
 import requests
 import streamlit as st
+import time
 from uuid import uuid4
 from storage import load_single_architect_workspace, save_single_architect_workspace
 from streamlit_folium import st_folium
 
 DEFAULT_CENTER = (-34.6037, -58.3816)
+_LAST_GEOCODE_REQUEST = 0.0
 
 
 @st.cache_data(ttl=86400, show_spinner=False)
@@ -18,6 +20,11 @@ def geocode_address(address: str, jurisdiction: str):
     if len(address) < 4:
         return None
     area = "Ciudad Autónoma de Buenos Aires" if jurisdiction == "CABA" else "Provincia de Buenos Aires"
+    global _LAST_GEOCODE_REQUEST
+    wait = 1.1 - (time.monotonic() - _LAST_GEOCODE_REQUEST)
+    if wait > 0:
+        time.sleep(wait)
+    _LAST_GEOCODE_REQUEST = time.monotonic()
     response = requests.get(
         "https://nominatim.openstreetmap.org/search",
         params={"q": f"{address}, {area}, Argentina", "format": "jsonv2", "limit": 1},

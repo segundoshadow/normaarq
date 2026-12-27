@@ -182,6 +182,9 @@ def render_project_workspace(consult, api_key, model):
             project["chat"].append({"role": "assistant", "content": result["answer"], "sources": result["sources"]})
             _save_state()
         except Exception as exc:
-            project["chat"].pop()
-            st.error(f"No se pudo completar la consulta: {type(exc).__name__}")
+            if project["chat"] and project["chat"][-1]["role"] == "assistant":
+                project["chat"].pop()
+            if project["chat"] and project["chat"][-1]["role"] == "user":
+                project["chat"].pop()
+            st.error(f"No se pudo completar o guardar la consulta: {type(exc).__name__}")
         st.rerun()

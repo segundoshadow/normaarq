@@ -123,7 +123,10 @@ if section == "Asistente normativo":
                         name = source.get("norm_type") or "Norma"
                         number = source.get("norm_number") or source.get("filename") or ""
                         url = source.get("source_url") or source.get("official_source_url")
-                        st.write(f"[{i}] {name} {number} · Art. {source.get('article_number')} · {source.get('jurisdiction', '')}")
+                        if source.get("source_kind") == "online":
+                            st.write(f"[{i}] {source.get('article_title') or 'Fuente oficial'} · {source.get('jurisdiction', '')}")
+                        else:
+                            st.write(f"[{i}] {name} {number} · Art. {source.get('article_number')} · {source.get('jurisdiction', '')}")
                         if url:
                             st.link_button("Abrir fuente", url)
                         else:

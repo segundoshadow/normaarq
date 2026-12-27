@@ -95,6 +95,7 @@ def render_project_workspace(consult, api_key, model):
                 }
                 st.session_state.normaarq_projects.append(project)
                 st.session_state.normaarq_active_project = project["id"]
+                st.session_state.normaarq_project_selector = project["id"]
                 try:
                     _save_state()
                 except Exception as exc:
@@ -203,6 +204,7 @@ def render_project_workspace(consult, api_key, model):
         if st.button("Eliminar esta obra", key=f'del_{project["id"]}'):
             st.session_state.normaarq_projects = [p for p in projects if p["id"] != active_id]
             st.session_state.normaarq_active_project = None
+            st.session_state.pop("normaarq_project_selector", None)
             try:
                 _save_state()
             except Exception as exc:

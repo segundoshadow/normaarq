@@ -127,9 +127,12 @@ if section == "Asistente normativo":
                             st.link_button("Abrir fuente", url)
                         else:
                             st.caption("Sin enlace oficial catalogado.")
+    if st.session_state.get("assistant_error"):
+        st.error(st.session_state.pop("assistant_error"))
     question = st.chat_input("Ej.: ¿Qué altura puedo construir en mi terreno?", disabled=not bool(api_key))
     if question:
         history = [{"role": m["role"], "content": m["content"]} for m in st.session_state.normative_chat]
+        st.session_state.pop("assistant_error", None)
         st.session_state.normative_chat.append({"role":"user","content":question})
         try:
             with st.spinner("Interpretando la consulta y revisando la normativa..."):
@@ -137,10 +140,10 @@ if section == "Asistente normativo":
             st.session_state.normative_chat.append({"role":"assistant","content":result["answer"],"sources":result["sources"]})
         except AssistantError as exc:
             st.session_state.normative_chat.pop()
-            st.error(str(exc))
+            st.session_state.assistant_error = str(exc)
         except Exception:
             st.session_state.normative_chat.pop()
-            st.error("No se pudo completar la consulta. Verificá la conexión con la biblioteca y reintentá.")
+            st.session_state.assistant_error = "No se pudo completar la consulta. Verificá la conexión con la biblioteca y reintentá."
         st.rerun()
 
 elif section == "Inicio":

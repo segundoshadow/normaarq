@@ -25,6 +25,7 @@ class BackupTests(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(raw)) as z:
             self.assertEqual(json.loads(z.read("document_articles.json"))[0]["article_number"], "52 bis")
             self.assertEqual(len(json.loads(z.read("normative_versions.json"))), 1)
+            self.assertEqual(json.loads(z.read("workspace_state.json"))[0]["payload"]["projects"][0]["name"], "Casa")
         self.assertEqual(manifest["articles"], 1)
         self.assertEqual(manifest["workspace_records"], 1)
         self.assertEqual(manifest["format_version"], 3)

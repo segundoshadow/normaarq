@@ -64,7 +64,7 @@ def _save_state():
 
 def render_project_workspace(consult, api_key, model):
     _init_state()
-    st.markdown('<div class="kicker">ESPACIO DE TRABAJO</div><h1 class="page-title">Mis obras</h1><p class="page-intro">Cada obra reúne su ubicación, datos del terreno y consultas normativas.</p>', unsafe_allow_html=True)
+    st.markdown('<div class="kicker">ESPACIO DE TRABAJO</div><h1 class="page-title">Mis obras</h1><p class="page-intro">Seleccioná o creá una obra para reunir sus datos, ubicación y consultas.</p>', unsafe_allow_html=True)
     if st.session_state.get("normaarq_workspace_error"):
         st.error("No se pudo cargar el espacio de trabajo guardado. Revisá que esté aplicada la migración 008.")
         st.caption(st.session_state.normaarq_workspace_error)
@@ -209,6 +209,21 @@ def render_project_workspace(consult, api_key, model):
                 st.error(f"No se pudo eliminar la obra: {type(exc).__name__}")
             st.rerun()
 
+    with st.expander("Análisis preliminar del proyecto"):
+        st.caption("Cálculos aritméticos orientativos. No equivalen a indicadores urbanísticos ni verifican normativa.")
+        area = float(project.get("width") or 0) * float(project.get("depth") or 0)
+        st.metric("Superficie rectangular estimada", f"{area:.2f} m²" if area else "Sin datos suficientes")
+        with st.form(f'analysis_{project["id"]}'):
+            footprint = st.number_input("Superficie cubierta en planta baja (m²)", min_value=0.0)
+            total = st.number_input("Superficie total proyectada (m²)", min_value=0.0)
+            submitted = st.form_submit_button("Calcular")
+        if submitted:
+            if area:
+                st.write(f"Ocupación estimada de planta baja: {footprint / area * 100:.1f}%")
+                st.write(f"Relación superficie total / parcela: {total / area:.3f}")
+                st.caption("La base es ancho × largo, no una superficie parcelaria verificada.")
+            else:
+                st.warning("Completá ancho y largo del terreno.")
     st.divider()
     st.markdown("### Consultar sobre esta obra")
     st.caption("NormaArq incorpora automáticamente la ubicación y las medidas conocidas al contexto de cada consulta.")

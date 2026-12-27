@@ -126,7 +126,7 @@ def render_project_workspace(consult, api_key, model):
     left, right = st.columns([1, 1])
     with left:
         st.markdown("**Ubicación del terreno**")
-        st.caption("Acercate al lote y hacé clic en el mapa para marcar su ubicación aproximada.")
+        st.caption("Buscá la dirección o acercate al mapa y hacé clic para ajustar el punto. Mapa base: OpenStreetMap.")
         center = (project.get("lat"), project.get("lon")) if project.get("lat") is not None else DEFAULT_CENTER
         zoom = 17 if project.get("lat") is not None else 12
         map_obj = folium.Map(location=center, zoom_start=zoom, control_scale=True)
@@ -191,6 +191,8 @@ def render_project_workspace(consult, api_key, model):
                     st.error(f"No se pudo consultar el servicio de mapas: {type(exc).__name__}")
         if project.get("lat") is not None:
             st.link_button("Ver ubicación en OpenStreetMap", f'https://www.openstreetmap.org/?mlat={project["lat"]}&mlon={project["lon"]}#map=18/{project["lat"]}/{project["lon"]}')
+        if project["jurisdiction"] == "CABA":
+            st.link_button("Consultar esta parcela en Ciudad 3D", "https://ciudad3d.buenosaires.gob.ar/")
         if st.button("Eliminar esta obra", key=f'del_{project["id"]}'):
             st.session_state.normaarq_projects = [p for p in projects if p["id"] != active_id]
             st.session_state.normaarq_active_project = None

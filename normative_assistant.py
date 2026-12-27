@@ -36,7 +36,7 @@ def recent_history(history):
     return [{"role": m["role"], "content": m["content"][:1800]} for m in history[-4:]]
 
 def interpret(question, history, api_key, model=DEFAULT_MODEL, llm=complete):
-    system = """Sos un especialista en normativa edilicia argentina. Interpretá la última pregunta y el historial. Devolvé SOLO JSON con claves: jurisdiction (CABA, Provincia de Buenos Aires o null), searches (lista de 1 a 4 consultas breves de conceptos jurídicos), clarification (pregunta breve si falta jurisdicción o datos imprescindibles para una respuesta particular; null en otro caso). No inventes datos. Para consultas generales no exijas dirección. Si falta jurisdicción, preguntala. No respondas todavía."""
+    system = """Sos el intérprete conversacional de NormaArq. Leé la pregunta y todo el historial como una sola conversación. Devolvé SOLO JSON con claves: jurisdiction (CABA, Provincia de Buenos Aires o null), searches (lista de 1 a 4 conceptos normativos breves para buscar), clarification (una sola pregunta concreta o null). No pidas al usuario nombres de códigos, leyes, zonificaciones ni siglas técnicas. Si pregunta por parámetros de un lote (altura, retiros, edificabilidad), explicá que para determinar el dato parcelario necesitás calle y altura o dos esquinas; no alcanza con el barrio. Pedí ese dato de forma simple, salvo que ya esté en el historial. Si el usuario ya dio barrio pero no dirección, preguntá únicamente calle y altura aproximada o las dos esquinas. No inventes normativa. Si ya hay datos suficientes, no preguntes: buscá. No respondas todavía."""
     raw = llm([{"role":"system","content":system}] + recent_history(history) + [{"role":"user","content":question}], api_key, model, True)
     try:
         plan = json.loads(raw)
@@ -72,7 +72,12 @@ def answer(question, history, plan, sources, api_key, model=DEFAULT_MODEL, llm=c
     if plan["clarification"]:
         return plan["clarification"]
     if not sources:
-        return "No encontré artículos en la biblioteca normativa para fundamentar una respuesta. Esto no significa que no exista una norma aplicable. Podés reformular la consulta o verificar la incorporación de las fuentes."
+        context = " ".join(str(m.get("content", "")) for m in history[-6:]).casefold() + " " + question.casefold()
+        parcel_topics = ("altura", "edificabilidad", "retiro", "ocupacion", "construir")
+        location_given = any(term in context for term in ("villa ortuzar", "villa ortúzar", "barrio"))
+        if location_given and any(term in context for term in parcel_topics):
+            return "Para ubicar la zonificación exacta dentro de Villa Ortúzar necesito la calle y altura aproximada, o las dos esquinas. ¿Dónde queda el terreno?"
+        return "Todavía no encontré artículos suficientes para responder con respaldo normativo. Decime la dirección o algún dato más del caso y sigo buscando."
     evidence = []
     for i, row in enumerate(sources, 1):
         evidence.append({"ref": i, "articulo": row.get("article_number"), "titulo": row.get("article_title"), "norma": row.get("norm_type"), "numero": row.get("norm_number"), "jurisdiccion": row.get("jurisdiction"), "texto": str(row.get("content") or "")[:1200], "fuente": row.get("source_url") or row.get("official_source_url"), "pagina": row.get("page_start")})

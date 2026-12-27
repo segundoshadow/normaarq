@@ -27,12 +27,35 @@ class AssistantTests(unittest.TestCase):
         rows = retrieve(plan, lambda *args: [{"id":"a"},{"id":"b"}])
         self.assertEqual(len(rows), 2)
 
+
+    def test_official_search_is_used_when_local_library_has_no_match(self):
+        from normative_assistant import consult
+        calls = []
+        def online(query, jurisdiction, limit):
+            calls.append((query, jurisdiction, limit))
+            return {"results": [{
+                "title": "Código Urbanístico",
+                "url": "https://buenosaires.gob.ar/codigo",
+                "jurisdiction": "CABA",
+                "content_type": "HTML",
+                "excerpt": "Texto oficial sobre altura máxima."
+            }]}
+        def llm(messages, *args):
+            if "Evidencia normativa:" in messages[-1]["content"]:
+                return "La norma establece el criterio [1]."
+            return '{"jurisdiction":"CABA","searches":["altura máxima edificable"],"clarification":null}'
+        result = consult("altura en CABA", [], "key", lambda *args: [], llm=llm, online_search=online)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(result["sources"][0]["source_kind"], "online")
+        self.assertEqual(result["sources"][0]["source_url"], "https://buenosaires.gob.ar/codigo")
+        self.assertIn("[1]", result["answer"])
+
     def test_no_evidence_does_not_call_answer_model(self):
         calls = []
         def llm(*args):
             calls.append(1)
             return '{"jurisdiction":"CABA","searches":["altura"],"clarification":null}'
-        result = consult("altura en CABA", [], "key", lambda *args: [], llm=llm)
+        result = consult("altura en CABA", [], "key", lambda *args: [], llm=llm, online_search=lambda *args: {"results": []})
         self.assertEqual(len(calls), 1)
         self.assertIn("Todavía no encontré", result["answer"])
 
@@ -80,6 +103,7 @@ class ConversationFallbackTests(unittest.TestCase):
             "Villa Ortúzar", history, "key",
             lambda *args: [],
             llm=lambda *args: '{"jurisdiction":"CABA","searches":["altura máxima"],"clarification":null}',
+            online_search=lambda *args: {"results": []},
         )
         self.assertNotIn("calle y altura", result["answer"])
         self.assertIn("altura", result["answer"].lower())

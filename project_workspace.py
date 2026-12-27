@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import folium
 import streamlit as st
+from uuid import uuid4
 from streamlit_folium import st_folium
 
 DEFAULT_CENTER = (-34.6037, -58.3816)
@@ -36,7 +37,7 @@ def render_project_workspace(consult, api_key, model):
                 st.warning("Poné un nombre para identificar la obra.")
             else:
                 project = {
-                    "id": str(len(st.session_state.normaarq_projects) + 1) + "-" + name.strip(),
+                    "id": str(uuid4()),
                     "name": name.strip(), "jurisdiction": jurisdiction,
                     "address": address.strip(), "width": width or None, "depth": depth or None,
                     "lat": None, "lon": None, "chat": [],

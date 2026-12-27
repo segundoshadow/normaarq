@@ -25,7 +25,7 @@ class BackupTests(unittest.TestCase):
             self.assertEqual(json.loads(z.read("document_articles.json"))[0]["article_number"], "52 bis")
             self.assertEqual(len(json.loads(z.read("normative_versions.json"))), 1)
         self.assertEqual(manifest["articles"], 1)
-        self.assertEqual(manifest["format_version"], 2)
+        self.assertEqual(manifest["format_version"], 3)
 
     def test_backup_paginates_without_losing_rows(self):
         client = Mock()
@@ -259,6 +259,46 @@ class SearchArticlesTests(unittest.TestCase):
     @patch.object(storage, "get_client")
     def test_search_articles_short_query_skips_database(self, get_client):
         self.assertEqual(storage.search_articles(" ", "Todas", 10), [])
+        get_client.assert_not_called()
+
+
+class SingleArchitectWorkspaceTests(unittest.TestCase):
+    @patch.object(storage, "get_client")
+    def test_load_empty_workspace_returns_defaults(self, get_client):
+        client = Mock()
+        client.table.return_value.select.return_value.eq.return_value.limit.return_value.execute.return_value.data = []
+        get_client.return_value = client
+        self.assertEqual(storage.load_single_architect_workspace(), {
+            "projects": [], "active_project": None
+        })
+
+    @patch.object(storage, "get_client")
+    def test_load_workspace_returns_saved_projects(self, get_client):
+        saved = {"projects": [{"id": "obra-1", "name": "Casa"}], "active_project": "obra-1"}
+        client = Mock()
+        client.table.return_value.select.return_value.eq.return_value.limit.return_value.execute.return_value.data = [
+            {"payload": saved}
+        ]
+        get_client.return_value = client
+        self.assertEqual(storage.load_single_architect_workspace(), saved)
+
+    @patch.object(storage, "get_client")
+    def test_save_workspace_upserts_single_record(self, get_client):
+        client = Mock()
+        get_client.return_value = client
+        projects = [{"id": "obra-1", "name": "Casa"}]
+        self.assertTrue(storage.save_single_architect_workspace(projects, "obra-1"))
+        args, kwargs = client.table.return_value.upsert.call_args
+        self.assertEqual(args[0]["id"], 1)
+        self.assertEqual(args[0]["payload"], {
+            "projects": projects, "active_project": "obra-1"
+        })
+        self.assertEqual(kwargs, {"on_conflict": "id"})
+
+    @patch.object(storage, "get_client")
+    def test_save_rejects_non_list(self, get_client):
+        with self.assertRaises(ValueError):
+            storage.save_single_architect_workspace({}, None)
         get_client.assert_not_called()
 
 

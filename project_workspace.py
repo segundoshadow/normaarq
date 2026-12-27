@@ -4,6 +4,7 @@ from __future__ import annotations
 import folium
 import streamlit as st
 from uuid import uuid4
+from storage import load_single_architect_workspace, save_single_architect_workspace
 from streamlit_folium import st_folium
 
 DEFAULT_CENTER = (-34.6037, -58.3816)
@@ -11,15 +12,32 @@ DEFAULT_CENTER = (-34.6037, -58.3816)
 
 def _init_state():
     if "normaarq_projects" not in st.session_state:
-        st.session_state.normaarq_projects = []
-    if "normaarq_active_project" not in st.session_state:
-        st.session_state.normaarq_active_project = None
+        try:
+            workspace = load_single_architect_workspace()
+            st.session_state.normaarq_projects = workspace["projects"]
+            st.session_state.normaarq_active_project = workspace.get("active_project")
+            st.session_state.normaarq_workspace_error = None
+        except Exception as exc:
+            st.session_state.normaarq_projects = []
+            st.session_state.normaarq_active_project = None
+            st.session_state.normaarq_workspace_error = f"{type(exc).__name__}: {exc}"
+
+
+def _save_state():
+    save_single_architect_workspace(
+        st.session_state.normaarq_projects,
+        st.session_state.normaarq_active_project,
+    )
 
 
 def render_project_workspace(consult, api_key, model):
     _init_state()
     st.markdown('<div class="kicker">ESPACIO DE TRABAJO</div><h1 class="page-title">Mis obras</h1><p class="page-intro">Cada obra reúne su ubicación, datos del terreno y consultas normativas.</p>', unsafe_allow_html=True)
-    st.info("Prototipo: las obras y conversaciones se conservan durante esta sesión del navegador. La persistencia privada entre sesiones requiere incorporar acceso de usuario; no guardamos estos datos como información compartida.")
+    if st.session_state.get("normaarq_workspace_error"):
+        st.error("No se pudo cargar el espacio de trabajo guardado en Supabase. Revisá que esté aplicada la migración 008.")
+        st.caption(st.session_state.normaarq_workspace_error)
+    else:
+        st.caption("Tus obras y conversaciones se guardan automáticamente.")
 
     with st.expander("＋ Crear una obra", expanded=not bool(st.session_state.normaarq_projects)):
         with st.form("new_project_form", clear_on_submit=True):
@@ -44,6 +62,10 @@ def render_project_workspace(consult, api_key, model):
                 }
                 st.session_state.normaarq_projects.append(project)
                 st.session_state.normaarq_active_project = project["id"]
+                try:
+                    _save_state()
+                except Exception as exc:
+                    st.error(f"No se pudo guardar la obra: {type(exc).__name__}")
                 st.rerun()
 
     projects = st.session_state.normaarq_projects
@@ -59,7 +81,12 @@ def render_project_workspace(consult, api_key, model):
         format_func=lambda value: next(p["name"] for p in projects if p["id"] == value),
         key="normaarq_project_selector",
     )
-    st.session_state.normaarq_active_project = active_id
+    if st.session_state.normaarq_active_project != active_id:
+        st.session_state.normaarq_active_project = active_id
+        try:
+            _save_state()
+        except Exception as exc:
+            st.error(f"No se pudo guardar la obra activa: {type(exc).__name__}")
     project = next(p for p in projects if p["id"] == active_id)
 
     st.markdown("### " + project["name"])
@@ -83,6 +110,10 @@ def render_project_workspace(consult, api_key, model):
         clicked = map_result.get("last_clicked") if map_result else None
         if clicked:
             project["lat"], project["lon"] = clicked["lat"], clicked["lng"]
+            try:
+                _save_state()
+            except Exception as exc:
+                st.error(f"No se pudo guardar la ubicación: {type(exc).__name__}")
             st.success(f'Ubicación guardada: {project["lat"]:.6f}, {project["lon"]:.6f}')
         elif project.get("lat") is not None:
             st.caption(f'Coordenadas guardadas: {project["lat"]:.6f}, {project["lon"]:.6f}')
@@ -96,14 +127,28 @@ def render_project_workspace(consult, api_key, model):
             new_width = st.number_input("Ancho (m)", min_value=0.0, value=float(project.get("width") or 0), step=0.1, key=f'w_{project["id"]}')
         with b:
             new_depth = st.number_input("Largo (m)", min_value=0.0, value=float(project.get("depth") or 0), step=0.1, key=f'd_{project["id"]}')
+        changed = (
+            project.get("address") != new_address
+            or project.get("width") != (new_width or None)
+            or project.get("depth") != (new_depth or None)
+        )
         project["address"] = new_address
         project["width"] = new_width or None
         project["depth"] = new_depth or None
+        if changed:
+            try:
+                _save_state()
+            except Exception as exc:
+                st.error(f"No se pudieron guardar los datos de la obra: {type(exc).__name__}")
         if project.get("lat") is not None:
             st.link_button("Ver ubicación en OpenStreetMap", f'https://www.openstreetmap.org/?mlat={project["lat"]}&mlon={project["lon"]}#map=18/{project["lat"]}/{project["lon"]}')
         if st.button("Eliminar esta obra", key=f'del_{project["id"]}'):
             st.session_state.normaarq_projects = [p for p in projects if p["id"] != active_id]
             st.session_state.normaarq_active_project = None
+            try:
+                _save_state()
+            except Exception as exc:
+                st.error(f"No se pudo eliminar la obra: {type(exc).__name__}")
             st.rerun()
 
     st.divider()
@@ -135,6 +180,7 @@ def render_project_workspace(consult, api_key, model):
             with st.spinner("Revisando la normativa para esta obra..."):
                 result = consult(context + "Consulta del arquitecto: " + question, history, api_key, __import__("storage").search_articles, model)
             project["chat"].append({"role": "assistant", "content": result["answer"], "sources": result["sources"]})
+            _save_state()
         except Exception as exc:
             project["chat"].pop()
             st.error(f"No se pudo completar la consulta: {type(exc).__name__}")

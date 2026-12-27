@@ -9,7 +9,7 @@ En Streamlit Community Cloud → Settings → Secrets, conservar los secretos ex
 ```toml
 [llm]
 api_key = "TU_CLAVE_GEMINI"
-model = "gemini-2.5-flash"
+model = "gemini-3.5-flash-lite"
 ```
 
 No publicar la clave en GitHub ni enviarla por chat. No usar datos confidenciales de clientes en el MVP sin revisar las condiciones del proveedor.
@@ -19,7 +19,7 @@ No publicar la clave en GitHub ni enviarla por chat. No usar datos confidenciale
 - El modelo interpreta la pregunta, jurisdicción y conceptos de búsqueda.
 - PostgreSQL recupera artículos incorporados usando búsqueda textual.
 - El modelo responde únicamente sobre los artículos recuperados, con referencias numeradas.
-- Si faltan datos imprescindibles, pregunta antes de buscar.
+- Si falta un dato parcelario, pide una sola aclaración en lenguaje común (calle y altura o dos esquinas); nunca exige que el usuario conozca la zonificación.
 - Si no hay evidencia, no genera una conclusión normativa.
 - La vigencia y exhaustividad no están certificadas automáticamente.
 

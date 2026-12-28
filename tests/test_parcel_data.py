@@ -5,6 +5,10 @@ from parcel_data import _address_parts, _find_numeric_field, lookup_caba_parcel,
 
 
 class ParcelProviderTests(unittest.TestCase):
+    def test_epok_host_matches_city_3d_public_frontend_configuration(self):
+        from parcel_data import EPOK_BASE
+        self.assertEqual(EPOK_BASE, "https://epok-qa.gcba.gob.ar")
+
     def test_address_parser_requires_street_and_number(self):
         self.assertEqual(_address_parts("Av. Cabildo 2450"), ("Av. Cabildo", 2450))
         self.assertIsNone(_address_parts("Villa Ortúzar"))

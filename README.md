@@ -29,8 +29,8 @@ secret_key = "TU_CLAVE_SECRETA_DE_BACKEND"
 admin_password = "UNA_CONTRASEÑA_LARGA_Y_UNICA"
 
 [llm]
-api_key = "TU_CLAVE_DE_GROQ"
-model = "openai/gpt-oss-120b"
+api_key = "TU_CLAVE_DE_GEMINI"
+model = "gemini-3.5-flash-lite"
 ```
 
 No guardar credenciales en el repositorio ni compartirlas con usuarios de prueba. La clave de backend de Supabase tiene privilegios elevados y debe permanecer exclusivamente en Secrets.

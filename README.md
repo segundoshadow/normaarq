@@ -42,7 +42,16 @@ No guardar credenciales en el repositorio ni compartirlas con usuarios de prueba
 - La migración 007 habilita coincidencia exacta por número de artículo, incluidos sufijos como «bis».
 - Los documentos, páginas, artículos, relaciones y versiones se almacenan en Supabase; los PDF originales se guardan en un bucket privado.
 
-## Identificación parcelaria y fuentes geográficas\n\n- USIG Geocoder CABA: https://ws.usig.buenosaires.gob.ar/geocoder/2.2\n- USIG REST: https://ws.usig.buenosaires.gob.ar/rest\n- Catastro CABA: https://datosabiertos-apis.buenosaires.gob.ar/BA_Root/Documentacion?schema_name=catastro (el portal informa suspensión de APIs de datos catastrales).\n- Ciudad 3D: https://ciudad3d.buenosaires.gob.ar/\n- Frontend abierto de Ciudad 3D (referencia de endpoints EPOK): https://github.com/gcba/Ciudad-3D\n- Geocodificación aproximada PBA: https://nominatim.org/\n\n## Alcance y límites
+## Identificación parcelaria y fuentes geográficas
+
+- USIG Geocoder CABA: https://ws.usig.buenosaires.gob.ar/geocoder/2.2
+- USIG REST: https://ws.usig.buenosaires.gob.ar/rest
+- Catastro CABA: https://datosabiertos-apis.buenosaires.gob.ar/BA_Root/Documentacion?schema_name=catastro (el portal informa suspensión de APIs de datos catastrales).
+- Ciudad 3D: https://ciudad3d.buenosaires.gob.ar/
+- Frontend abierto de Ciudad 3D (referencia de endpoints EPOK): https://github.com/gcba/Ciudad-3D
+- Geocodificación aproximada PBA: https://nominatim.org/
+
+## Alcance y límites
 
 La identificación parcelaria automática está en desarrollo y tiene cobertura inicial desigual: CABA dispone de servicios USIG documentados para geocodificación y búsqueda de SMP; la API pública de Catastro figura suspendida en el portal BA Data, por lo que no se presupone acceso a superficie o geometría catastral. NormaArq prueba los endpoints de parcela, geometría, edificabilidad, usos y afectaciones que consume el frontend de código abierto de Ciudad 3D; al no existir un contrato público estable para terceros, cada respuesta se conserva como dato de origen y se informa si la consulta fue parcial o no estuvo disponible. En Provincia de Buenos Aires no existe aquí una integración parcelaria provincial/municipal unificada: la geocodificación aproximada no recupera datos catastrales ni normativa municipal. NormaArq no debe presentar datos inferidos como oficiales, no certifica vigencia, no reconstruye por sí sola toda la cadena de modificatorias y no emite dictámenes jurídicos.
 

@@ -264,14 +264,12 @@ def render_project_workspace(consult, api_key, model):
         context = (
             f'Contexto de la obra: {project["name"]}. Jurisdicción: {project["jurisdiction"]}. '
             f'Dirección: {project.get("address_normalized") or project.get("address") or "no informada"}. '
-            f'Datos parcelarios recuperados: {parcel_context}. '
-            f'Coordenadas: {project.get("lat")}, {project.get("lon")}. '
-            'Usá cada dato según su fuente y estado de verificación. No deduzcas superficie, dimensiones, zonificación ni edificabilidad únicamente de coordenadas o geocodificación aproximada. '
+            f'Coordenadas de referencia: {project.get("lat")}, {project.get("lon")}. '
         )
         project["chat"].append({"role": "user", "content": question})
         try:
             with st.spinner("Revisando la normativa para esta obra..."):
-                result = consult(context + "Consulta del arquitecto: " + question, history, api_key, __import__("storage").search_articles, model)
+                result = consult(context + "Consulta del arquitecto: " + question, history, api_key, __import__("storage").search_articles, model, parcel_context=parcel_context)
             project["chat"].append({"role": "assistant", "content": result["answer"], "sources": result["sources"]})
             _save_state()
         except Exception as exc:

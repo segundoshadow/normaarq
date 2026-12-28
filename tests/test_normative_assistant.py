@@ -62,14 +62,17 @@ class AssistantTests(unittest.TestCase):
         self.assertIn("buenosaires.gob.ar", result["sources"][0]["source_url"])
         self.assertIn("verificar", calls[1][0]["content"])
 
-    def test_no_evidence_does_not_call_answer_model(self):
+    def test_caba_height_has_curated_fallback_when_search_engines_fail(self):
         calls = []
-        def llm(*args):
-            calls.append(1)
+        def llm(messages, *args):
+            calls.append(messages)
+            if "Evidencia normativa:" in messages[-1]["content"]:
+                return "Las alturas dependen de la unidad [1]."
             return '{"jurisdiction":"CABA","searches":["altura"],"clarification":null}'
         result = consult("altura en CABA", [], "key", lambda *args: [], llm=llm, online_search=lambda *args: {"results": []})
-        self.assertEqual(len(calls), 1)
-        self.assertIn("no encontré artículos", result["answer"].lower())
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(result["sources"][0]["article_number"], "6.2")
+        self.assertIn("[1]", result["answer"])
 
     def test_evidence_is_passed_to_model(self):
         calls = []

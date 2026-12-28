@@ -1,0 +1,30 @@
+import unittest
+from unittest.mock import patch, Mock
+
+from parcel_data import _address_parts, lookup_caba_parcel, locate_project
+
+
+class ParcelProviderTests(unittest.TestCase):
+    def test_address_parser_requires_street_and_number(self):
+        self.assertEqual(_address_parts("Av. Cabildo 2450"), ("Av. Cabildo", 2450))
+        self.assertIsNone(_address_parts("Villa Ortúzar"))
+
+    @patch("parcel_data._json_get")
+    def test_caba_lookup_returns_source_and_smp_without_fabricating_dimensions(self, get):
+        get.side_effect = [
+            {"Normalizacion": {"DireccionesCalleAltura": {"direcciones": [
+                {"CodigoCalle": "123", "Calle": "CABILDO AV.", "Altura": 2450}
+            ]}}, "GeoCodificacion": {"x": "100", "y": "200"}},
+            {"resultado": {"x": "-58.45", "y": "-34.56"}},
+            {"resultado": {"smp": "015-022-009"}},
+        ]
+        result = lookup_caba_parcel("Cabildo 2450")
+        self.assertEqual(result["status"], "located")
+        self.assertEqual(result["smp"], "015-022-009")
+        self.assertEqual(result["lat"], -34.56)
+        self.assertNotIn("width", result)
+        self.assertNotIn("depth", result)
+
+
+if __name__ == "__main__":
+    unittest.main()

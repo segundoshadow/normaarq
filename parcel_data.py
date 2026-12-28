@@ -31,6 +31,32 @@ def _ok_result(data):
     return data.get("resultado") or data.get("result") or data
 
 
+EPOK_BASE = "https://epok.buenosaires.gob.ar"
+
+def fetch_epok_parcel_data(smp):
+    """Consulta endpoints públicos consumidos por Ciudad 3D para un SMP."""
+    if not smp:
+        return {"status": "not_requested"}
+    endpoints = {
+        "parcel": "/catastro/parcela/",
+        "geometry": "/catastro/geometria/",
+        "buildability": "/cur3d/seccion_edificabilidad/",
+        "uses": "/cur3d/mixtura_usos/",
+        "affectations": "/cur3d/afectaciones/",
+        "heritage": "/cur3d/fichadecatalogacion/",
+        "national_heritage": "/cur3d/monumento_historico_nacional/",
+    }
+    result = {"status": "partial", "source": "Ciudad 3D / API EPOK", "smp": str(smp), "records": {}, "errors": {}}
+    for key, path in endpoints.items():
+        try:
+            result["records"][key] = _json_get(EPOK_BASE + path, {"smp": smp})
+        except (requests.RequestException, ValueError, TypeError) as exc:
+            result["errors"][key] = type(exc).__name__
+    result["status"] = "complete" if result["records"] and not result["errors"] else ("partial" if result["records"] else "unavailable")
+    result["source_urls"] = [EPOK_BASE + path + "?smp=" + str(smp) for path in endpoints.values()]
+    return result
+
+
 def lookup_caba_parcel(address):
     """Resuelve una dirección de CABA a centroide y SMP con servicios USIG."""
     parts = _address_parts(address)
@@ -75,11 +101,13 @@ def lookup_caba_parcel(address):
         smp = None
     if lon is None or lat is None:
         return {"status": "incomplete", "message": "Se normalizó la dirección, pero no se pudo convertir su coordenada."}
+    epok = fetch_epok_parcel_data(smp) if smp else {"status": "not_requested"}
     return {
         "status": "located" if smp else "located_without_parcel_id",
         "address_normalized": f"{normalized_street} {normalized_number}, CABA",
         "lat": float(lat), "lon": float(lon),
         "smp": str(smp) if smp else None,
+        "urbanism": epok,
         "source": "USIG · Gobierno de la Ciudad de Buenos Aires",
         "source_url": "https://ws.usig.buenosaires.gob.ar/geocoder/2.2",
         "verified_at": None,

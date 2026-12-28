@@ -236,12 +236,13 @@ def render_project_workspace(consult, api_key, model):
     question = st.chat_input("Ej.: ¿Qué altura puedo construir acá?", key=f'project_chat_{project["id"]}', disabled=not bool(api_key))
     if question:
         history = [{"role": m["role"], "content": m["content"]} for m in project["chat"]]
+        parcel_context = project.get("parcel") or {}
         context = (
             f'Contexto de la obra: {project["name"]}. Jurisdicción: {project["jurisdiction"]}. '
-            f'Dirección: {project.get("address") or "no informada"}. '
-            f'Terreno: {project.get("width") or "sin dato"} m de ancho por {project.get("depth") or "sin dato"} m de largo. '
-            f'Coordenadas aproximadas: {project.get("lat")}, {project.get("lon")}. '
-            'Usá estos datos como contexto, pero no deduzcas zonificación ni normativa únicamente de las coordenadas. '
+            f'Dirección: {project.get("address_normalized") or project.get("address") or "no informada"}. '
+            f'Datos parcelarios recuperados: {parcel_context}. '
+            f'Coordenadas: {project.get("lat")}, {project.get("lon")}. '
+            'Usá cada dato según su fuente y estado de verificación. No deduzcas superficie, dimensiones, zonificación ni edificabilidad únicamente de coordenadas o geocodificación aproximada. '
         )
         project["chat"].append({"role": "user", "content": question})
         try:

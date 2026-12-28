@@ -22,6 +22,30 @@ class AssistantTests(unittest.TestCase):
         self.assertEqual(result["sources"], [])
         self.assertIn("jurisdicción", result["answer"])
 
+    def test_parcel_context_is_separate_from_normative_evidence(self):
+        from normative_assistant import answer
+        captured = {}
+        def llm(messages, *args):
+            captured["system"] = messages[0]["content"]
+            captured["user"] = messages[-1]["content"]
+            return "La altura requiere verificar la unidad aplicable [1]."
+        result = answer(
+            "¿Qué altura puedo construir?",
+            [],
+            {"jurisdiction": "CABA", "searches": ["altura"], "clarification": None},
+            [{"article_number": "6.2", "content": "Unidades de edificabilidad", "source_url": "https://buenosaires.gob.ar/codigo"}],
+            "key",
+            llm=llm,
+            parcel_context={
+                "status": "located", "smp": "015-022-009",
+                "urbanism": {"status": "partial", "records": {"buildability": {"unidad": "USAA"}}},
+            },
+        )
+        self.assertIn("015-022-009", captured["user"])
+        self.assertIn("ambiente QA", captured["user"])
+        self.assertIn("no reemplazan la norma", captured["system"])
+        self.assertIn("[1]", result)
+
     def test_retrieval_deduplicates(self):
         plan = {"searches":["altura","edificabilidad"],"jurisdiction":"CABA"}
         rows = retrieve(plan, lambda *args: [{"id":"a"},{"id":"b"}])

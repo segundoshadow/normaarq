@@ -231,12 +231,12 @@ def render_project_workspace(consult, api_key, model):
             if area:
                 st.write(f"Ocupación estimada de planta baja: {footprint / area * 100:.1f}%")
                 st.write(f"Relación superficie total / parcela: {total / area:.3f}")
-                st.caption("La base es ancho × largo, no una superficie parcelaria verificada.")
+                st.caption("Indicadores aritméticos preliminares; no representan FOS, FOT ni edificabilidad normativa.")
             else:
-                st.warning("Completá ancho y largo del terreno.")
+                st.warning("No hay una superficie parcelaria oficial disponible para calcular estos indicadores. Consultá la parcela en la fuente catastral.")
     st.divider()
     st.markdown("### Consultar sobre esta obra")
-    st.caption("NormaArq incorpora automáticamente la ubicación y las medidas conocidas al contexto de cada consulta.")
+    st.caption("NormaArq incorpora automáticamente la dirección, la ubicación y los datos parcelarios que hayan podido verificarse.")
     for message in project["chat"]:
         with st.chat_message(message["role"]):
             st.markdown(message["content"])

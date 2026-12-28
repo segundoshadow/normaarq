@@ -52,7 +52,7 @@ def fetch_epok_parcel_data(smp):
         "parcel_status": "/cur3d/constitucion_estado_parcelario/",
     }
     result = {
-        "status": "partial", "source": "Ciudad 3D / API EPOK",
+        "status": "partial", "source": "Ciudad 3D / API EPOK (ambiente QA configurado en el frontend público)",
         "smp": str(smp), "records": {}, "errors": {},
     }
 

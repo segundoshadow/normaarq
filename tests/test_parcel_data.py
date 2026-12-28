@@ -1,13 +1,31 @@
 import unittest
 from unittest.mock import patch, Mock
 
-from parcel_data import _address_parts, _find_numeric_field, lookup_caba_parcel, locate_project
+from parcel_data import _address_parts, _find_numeric_field, fetch_epok_parcel_data, lookup_caba_parcel, locate_project
 
 
 class ParcelProviderTests(unittest.TestCase):
     def test_epok_host_matches_city_3d_public_frontend_configuration(self):
         from parcel_data import EPOK_BASE
         self.assertEqual(EPOK_BASE, "https://epok-qa.gcba.gob.ar")
+
+    @patch("parcel_data._json_get")
+    def test_epok_requests_all_city3d_endpoints_and_reports_complete(self, get):
+        get.return_value = {"ok": True}
+        result = fetch_epok_parcel_data("015-022-009")
+        self.assertEqual(result["status"], "complete")
+        self.assertEqual(len(result["records"]), 11)
+        self.assertEqual(get.call_count, 11)
+        self.assertEqual(result["source"], "Ciudad 3D / API EPOK")
+
+    @patch("parcel_data._json_get")
+    def test_epok_keeps_endpoint_specific_errors(self, get):
+        from requests import Timeout
+        get.side_effect = [Timeout("timeout")] + [{"ok": True}] * 10
+        result = fetch_epok_parcel_data("015-022-009")
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual(len(result["errors"]), 1)
+        self.assertIn("Timeout", result["errors"].values())
 
     def test_address_parser_requires_street_and_number(self):
         self.assertEqual(_address_parts("Av. Cabildo 2450"), ("Av. Cabildo", 2450))

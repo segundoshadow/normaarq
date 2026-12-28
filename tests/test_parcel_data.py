@@ -12,6 +12,7 @@ class ParcelProviderTests(unittest.TestCase):
     def test_extracts_surface_only_from_explicit_official_field(self):
         self.assertEqual(_find_numeric_field({"data": {"superficie_parcela": 312.5}}, {"superficie_parcela"}), 312.5)
         self.assertIsNone(_find_numeric_field({"surface_guess": 312.5}, {"superficie_parcela"}))
+        self.assertIsNone(_find_numeric_field({"superficie": 312.5}, {"superficie_parcela"}))
 
     @patch("parcel_data.fetch_epok_parcel_data", return_value={"status": "partial"})
     @patch("parcel_data._json_get")

@@ -117,12 +117,12 @@ class ConversationFallbackTests(unittest.TestCase):
         result = consult(
             "Villa Ortúzar", history, "key",
             lambda *args: [],
-            llm=lambda *args: '{"jurisdiction":"CABA","searches":["altura máxima"],"clarification":null}',
+            llm=lambda messages, *args: ("Respuesta sobre altura [1]." if "Evidencia normativa:" in messages[-1]["content"] else '{"jurisdiction":"CABA","searches":["altura máxima"],"clarification":null}'),
             online_search=lambda *args: {"results": []},
         )
         self.assertNotIn("calle y altura", result["answer"])
         self.assertIn("altura", result["answer"].lower())
-        self.assertIn("no significa que la normativa no exista", result["answer"])
+        self.assertIn("[1]", result["answer"])
         self.assertNotIn("zonificación", result["answer"])
 
 

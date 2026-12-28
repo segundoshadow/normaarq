@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import requests
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 USIG_GEOCODER = "https://ws.usig.buenosaires.gob.ar/geocoder/2.2"
 USIG_REST = "https://ws.usig.buenosaires.gob.ar/rest"
@@ -34,7 +35,7 @@ def _ok_result(data):
 EPOK_BASE = "https://epok-qa.gcba.gob.ar"
 
 def fetch_epok_parcel_data(smp):
-    """Consulta endpoints públicos consumidos por Ciudad 3D para un SMP."""
+    """Consulta endpoints usados por Ciudad 3D para un SMP."""
     if not smp:
         return {"status": "not_requested"}
     endpoints = {
@@ -50,14 +51,36 @@ def fetch_epok_parcel_data(smp):
         "inspections": "/cur3d/inspecciones/",
         "parcel_status": "/cur3d/constitucion_estado_parcelario/",
     }
-    result = {"status": "partial", "source": "Ciudad 3D / API EPOK", "smp": str(smp), "records": {}, "errors": {}}
-    for key, path in endpoints.items():
-        try:
-            result["records"][key] = _json_get(EPOK_BASE + path, {"smp": smp})
-        except (requests.RequestException, ValueError, TypeError) as exc:
-            result["errors"][key] = type(exc).__name__
-    result["status"] = "complete" if result["records"] and not result["errors"] else ("partial" if result["records"] else "unavailable")
-    result["source_urls"] = [EPOK_BASE + path + "?smp=" + str(smp) for path in endpoints.values()]
+    result = {
+        "status": "partial", "source": "Ciudad 3D / API EPOK",
+        "smp": str(smp), "records": {}, "errors": {},
+    }
+
+    def request_one(item):
+        key, path = item
+        return key, _json_get(EPOK_BASE + path, {"smp": smp})
+
+    # Consultas independientes en paralelo: reduce esperas si algún servicio demora.
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        futures = [executor.submit(request_one, item) for item in endpoints.items()]
+        for future in as_completed(futures):
+            try:
+                key, payload = future.result()
+                result["records"][key] = payload
+            except (requests.RequestException, ValueError, TypeError) as exc:
+                key = next(
+                    name for name, path in endpoints.items()
+                    if EPOK_BASE + path in str(getattr(exc, "request", None))
+                ) if getattr(exc, "request", None) else "unknown"
+                result["errors"][key] = type(exc).__name__
+
+    result["status"] = (
+        "complete" if result["records"] and not result["errors"]
+        else ("partial" if result["records"] else "unavailable")
+    )
+    result["source_urls"] = [
+        EPOK_BASE + path + "?smp=" + str(smp) for path in endpoints.values()
+    ]
     return result
 
 

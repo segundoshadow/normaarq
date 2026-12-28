@@ -62,16 +62,16 @@ def fetch_epok_parcel_data(smp):
 
     # Consultas independientes en paralelo: reduce esperas si algún servicio demora.
     with ThreadPoolExecutor(max_workers=4) as executor:
-        futures = [executor.submit(request_one, item) for item in endpoints.items()]
+        futures = {
+            executor.submit(request_one, item): item[0]
+            for item in endpoints.items()
+        }
         for future in as_completed(futures):
+            key = futures[future]
             try:
-                key, payload = future.result()
+                _, payload = future.result()
                 result["records"][key] = payload
             except (requests.RequestException, ValueError, TypeError) as exc:
-                key = next(
-                    name for name, path in endpoints.items()
-                    if EPOK_BASE + path in str(getattr(exc, "request", None))
-                ) if getattr(exc, "request", None) else "unknown"
                 result["errors"][key] = type(exc).__name__
 
     result["status"] = (

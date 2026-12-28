@@ -171,9 +171,9 @@ def answer(question, history, plan, sources, api_key, model=DEFAULT_MODEL, llm=c
         }
         if urbanism.get("errors"):
             parcel_summary["epok_errors"] = urbanism["errors"]
-    user_content = question[:3000] + "\\n\\nEvidencia normativa:\\n" + json.dumps(evidence, ensure_ascii=False)
+    user_content = question[:3000] + "\n\nEvidencia normativa:\n" + json.dumps(evidence, ensure_ascii=False)
     if parcel_summary:
-        user_content += "\\n\\nDatos territoriales de la parcela (no son normativa; EPOK en ambiente QA):\\n" + json.dumps(parcel_summary, ensure_ascii=False)
+        user_content += "\n\nDatos territoriales de la parcela (no son normativa; EPOK en ambiente QA):\n" + json.dumps(parcel_summary, ensure_ascii=False)
     return llm([{"role":"system","content":system}] + history[-6:] + [{"role":"user","content":user_content}], api_key, model)
 
 def consult(question, history, api_key, search, model=DEFAULT_MODEL, llm=complete, online_search=None, parcel_context=None):

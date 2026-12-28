@@ -4,17 +4,15 @@ Aplicación web de apoyo para consultar y organizar normativa urbanística y edi
 
 ## Uso de la aplicación
 
-La pantalla de inicio permite acceder a:
+La aplicación organiza el trabajo en tres secciones:
 
-- **Consulta documental:** búsqueda por conceptos en páginas indexadas y por identificador en artículos registrados.
-- **Asistente normativo:** interpreta consultas en lenguaje natural, busca primero artículos incorporados y, si no alcanza la biblioteca, localiza documentos en portales oficiales. Las respuestas distinguen evidencia disponible de información no verificada.\n- **Consulta normativa en línea:** localización de documentos y páginas en portales oficiales.
-- **Fuentes oficiales:** directorio de organismos y repositorios públicos.
-- **Mis obras:** espacio de trabajo por proyecto con ubicación en mapa OpenStreetMap, datos del terreno y consultas normativas con contexto.
-- **Análisis de proyecto:** cálculos aritméticos preliminares sobre superficies y parcela.
+- **Espacio de trabajo:** permite consultar en lenguaje natural sin crear una obra. Si se selecciona una obra, reúne sus datos, ubicación, consultas con contexto y cálculos preliminares.
+- **Biblioteca normativa:** permite explorar los documentos incorporados y consultar sus datos de procedencia. La incorporación y edición de documentos requiere acceso administrativo.
+- **Fuentes y criterios:** reúne los portales oficiales, las reglas de trazabilidad y las limitaciones de la plataforma.
 
 **Mis obras** está diseñada inicialmente para un único arquitecto. Las obras, ubicaciones y conversaciones se guardan en una tabla privada de Supabase y se recuperan entre sesiones; no requiere cuentas de usuario. El mapa usa OpenStreetMap y permite ubicar una dirección con geocodificación gratuita bajo demanda. Para CABA incluye un acceso a Ciudad 3D como consulta oficial complementaria. La migración `008_single_architect_workspace.sql` crea la tabla de persistencia.
 
-Cuando la biblioteca local no aporta coincidencias, el asistente intenta recuperar documentos de portales oficiales de CABA y Provincia de Buenos Aires. La localización web no certifica por sí sola la vigencia ni la exhaustividad normativa.\n\nLa sección **Biblioteca** es de administración y requiere contraseña. No debe compartirse el acceso administrativo con usuarios de prueba.
+Cuando la biblioteca local no aporta coincidencias, el asistente intenta recuperar documentos de portales oficiales de CABA y Provincia de Buenos Aires. La localización web no certifica por sí sola la vigencia ni la exhaustividad normativa.
 
 ## Despliegue
 
@@ -29,6 +27,10 @@ secret_key = "TU_CLAVE_SECRETA_DE_BACKEND"
 
 [security]
 admin_password = "UNA_CONTRASEÑA_LARGA_Y_UNICA"
+
+[llm]
+api_key = "TU_CLAVE_DE_GROQ"
+model = "openai/gpt-oss-120b"
 ```
 
 No guardar credenciales en el repositorio ni compartirlas con usuarios de prueba. La clave de backend de Supabase tiene privilegios elevados y debe permanecer exclusivamente en Secrets.

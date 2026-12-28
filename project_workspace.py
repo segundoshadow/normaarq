@@ -196,7 +196,7 @@ def render_project_workspace(consult, api_key, model):
         records = urbanism.get("records") or {}
         if records:
             with st.expander("Datos parcelarios y urbanísticos recuperados de Ciudad 3D"):
-                st.caption("Respuestas originales de la API oficial EPOK. Cada sección puede estar incompleta.")
+                st.caption("Respuestas originales del endpoint EPOK configurado por Ciudad 3D (ambiente QA). Cada sección puede estar incompleta y requiere validación.")
                 for section, payload in records.items():
                     st.markdown("**" + section.replace("_", " ").title() + "**")
                     st.json(payload)

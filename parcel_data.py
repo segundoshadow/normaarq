@@ -31,7 +31,7 @@ def _ok_result(data):
     return data.get("resultado") or data.get("result") or data
 
 
-EPOK_BASE = "https://epok.buenosaires.gob.ar"
+EPOK_BASE = "https://epok-qa.gcba.gob.ar"
 
 def fetch_epok_parcel_data(smp):
     """Consulta endpoints públicos consumidos por Ciudad 3D para un SMP."""

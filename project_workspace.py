@@ -6,7 +6,8 @@ import requests
 import streamlit as st
 import time
 from uuid import uuid4
-from storage import load_single_architect_workspace, save_single_architect_workspace\nfrom parcel_data import locate_project
+from storage import load_single_architect_workspace, save_single_architect_workspace
+from parcel_data import locate_project
 from streamlit_folium import st_folium
 
 DEFAULT_CENTER = (-34.6037, -58.3816)
@@ -91,7 +92,14 @@ def render_project_workspace(consult, api_key, model):
                     "address": address.strip(), "width": None, "depth": None, "parcel": {"status": "pending"},
                     "lat": None, "lon": None, "chat": [],
                 }
-                if address.strip():\n                    try:\n                        parcel = locate_project(address.strip(), jurisdiction)\n                        project["parcel"] = parcel\n                        project["lat"], project["lon"] = parcel.get("lat"), parcel.get("lon")\n                    except Exception as exc:\n                        project["parcel"] = {"status": "error", "message": f"Servicio geográfico no disponible ({type(exc).__name__})."}\n                st.session_state.normaarq_projects.append(project)
+                if address.strip():
+                    try:
+                        parcel = locate_project(address.strip(), jurisdiction)
+                        project["parcel"] = parcel
+                        project["lat"], project["lon"] = parcel.get("lat"), parcel.get("lon")
+                    except Exception as exc:
+                        project["parcel"] = {"status": "error", "message": f"Servicio geográfico no disponible ({type(exc).__name__})."}
+                st.session_state.normaarq_projects.append(project)
                 st.session_state.normaarq_active_project = project["id"]
                 st.session_state.normaarq_project_selector = project["id"]
                 try:

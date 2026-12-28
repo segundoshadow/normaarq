@@ -76,11 +76,8 @@ def render_project_workspace(consult, api_key, model):
     with st.expander("＋ Crear una obra", expanded=not bool(st.session_state.normaarq_projects)):
         with st.form("new_project_form", clear_on_submit=True):
             name = st.text_input("Nombre de la obra", placeholder="Ej.: Edificio Villa Ortúzar")
-            c1, c2 = st.columns(2)
-            with c1:
-                jurisdiction = st.selectbox("Jurisdicción", ["CABA", "Provincia de Buenos Aires"])
-                address = st.text_input("Dirección o referencia", placeholder="Calle, altura, localidad")
-            with c2:
+            jurisdiction = st.selectbox("Jurisdicción", ["CABA", "Provincia de Buenos Aires"])
+            address = st.text_input("Dirección o referencia", placeholder="Calle, altura, localidad")
             create = st.form_submit_button("Crear obra", type="primary")
         if create:
             if not address.strip():

@@ -1,13 +1,17 @@
 import unittest
 from unittest.mock import patch, Mock
 
-from parcel_data import _address_parts, lookup_caba_parcel, locate_project
+from parcel_data import _address_parts, _find_numeric_field, lookup_caba_parcel, locate_project
 
 
 class ParcelProviderTests(unittest.TestCase):
     def test_address_parser_requires_street_and_number(self):
         self.assertEqual(_address_parts("Av. Cabildo 2450"), ("Av. Cabildo", 2450))
         self.assertIsNone(_address_parts("Villa Ortúzar"))
+
+    def test_extracts_surface_only_from_explicit_official_field(self):
+        self.assertEqual(_find_numeric_field({"data": {"superficie_parcela": 312.5}}, {"superficie_parcela"}), 312.5)
+        self.assertIsNone(_find_numeric_field({"surface_guess": 312.5}, {"superficie_parcela"}))
 
     @patch("parcel_data.fetch_epok_parcel_data", return_value={"status": "partial"})
     @patch("parcel_data._json_get")

@@ -9,8 +9,9 @@ class ParcelProviderTests(unittest.TestCase):
         self.assertEqual(_address_parts("Av. Cabildo 2450"), ("Av. Cabildo", 2450))
         self.assertIsNone(_address_parts("Villa Ortúzar"))
 
+    @patch("parcel_data.fetch_epok_parcel_data", return_value={"status": "partial"})
     @patch("parcel_data._json_get")
-    def test_caba_lookup_returns_source_and_smp_without_fabricating_dimensions(self, get):
+    def test_caba_lookup_returns_source_and_smp_without_fabricating_dimensions(self, get, epok):
         get.side_effect = [
             {"Normalizacion": {"DireccionesCalleAltura": {"direcciones": [
                 {"CodigoCalle": "123", "Calle": "CABILDO AV.", "Altura": 2450}

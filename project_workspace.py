@@ -82,12 +82,12 @@ def render_project_workspace(consult, api_key, model):
             with c2:
             create = st.form_submit_button("Crear obra", type="primary")
         if create:
-            if not name.strip():
-                st.warning("Poné un nombre para identificar la obra.")
+            if not address.strip():
+                st.warning("Ingresá la dirección del terreno para identificar la parcela.")
             else:
                 project = {
                     "id": str(uuid4()),
-                    "name": name.strip(), "jurisdiction": jurisdiction,
+                    "name": name.strip() or address.strip(), "jurisdiction": jurisdiction,
                     "address": address.strip(), "width": None, "depth": None, "parcel": {"status": "pending"},
                     "lat": None, "lon": None, "chat": [],
                 }

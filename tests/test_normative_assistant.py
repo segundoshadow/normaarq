@@ -50,6 +50,18 @@ class AssistantTests(unittest.TestCase):
         self.assertEqual(result["sources"][0]["source_url"], "https://buenosaires.gob.ar/codigo")
         self.assertIn("[1]", result["answer"])
 
+    def test_caba_height_uses_direct_official_fallback_when_search_fails(self):
+        calls = []
+        def llm(messages, *args):
+            calls.append(messages)
+            if len(calls) == 1:
+                return '{"jurisdiction":"CABA","searches":["altura máxima edificable"],"clarification":null}'
+            return "Las alturas dependen de la unidad [1]."
+        result = consult("qué altura puedo construir acá", [], "key", lambda *args: [], llm=llm, online_search=lambda *args: {"results": []})
+        self.assertEqual(result["sources"][0]["article_number"], "6.2")
+        self.assertIn("buenosaires.gob.ar", result["sources"][0]["source_url"])
+        self.assertIn("verificar", calls[1][0]["content"])
+
     def test_no_evidence_does_not_call_answer_model(self):
         calls = []
         def llm(*args):

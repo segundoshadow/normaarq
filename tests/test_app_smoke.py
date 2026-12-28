@@ -34,7 +34,7 @@ class AppSmokeTests(unittest.TestCase):
             app.run()
         self.assertFalse(app.exception)
         self.assertTrue(any("Obra de prueba" in m.value for m in app.markdown))
-        self.assertTrue(any("200.00" in m.value for m in app.get("metric")) or bool(app.get("metric")))
+        self.assertTrue(any("Superficie rectangular estimada" in m.label for m in app.get("metric")))
 
 if __name__ == "__main__":
     unittest.main()

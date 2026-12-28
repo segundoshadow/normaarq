@@ -162,41 +162,31 @@ def render_project_workspace(consult, api_key, model):
     with right:
         st.markdown("**Datos de la obra**")
         new_address = st.text_input("Dirección / referencia", value=project.get("address", ""), key=f'addr_{project["id"]}')
-        a, b = st.columns(2)
-        with a:
-            new_width = st.number_input("Ancho (m)", min_value=0.0, value=float(project.get("width") or 0), step=0.1, key=f'w_{project["id"]}')
-        with b:
-            new_depth = st.number_input("Largo (m)", min_value=0.0, value=float(project.get("depth") or 0), step=0.1, key=f'd_{project["id"]}')
-        changed = (
-            project.get("address") != new_address
-            or project.get("width") != (new_width or None)
-            or project.get("depth") != (new_depth or None)
-        )
-        project["address"] = new_address
-        project["width"] = new_width or None
-        project["depth"] = new_depth or None
-        if changed:
+        if new_address != project.get("address"):
+            project["address"] = new_address
+            _save_state()
+        if st.button("Actualizar identificación parcelaria", key=f'geocode_{project["id"]}'):
             try:
+                with st.spinner("Consultando servicios geográficos..."):
+                    parcel = locate_project(new_address, project["jurisdiction"])
+                project["parcel"] = parcel
+                project["lat"], project["lon"] = parcel.get("lat"), parcel.get("lon")
+                project["address_normalized"] = parcel.get("address_normalized")
                 _save_state()
+                st.rerun()
             except Exception as exc:
-                st.error(f"No se pudieron guardar los datos de la obra: {type(exc).__name__}")
-        if st.button("Ubicar dirección en el mapa", key=f'geocode_{project["id"]}'):
-            if not new_address.strip():
-                st.warning("Primero indicá una dirección.")
-            else:
-                try:
-                    with st.spinner("Buscando la dirección..."):
-                        found = geocode_address(new_address, project["jurisdiction"])
-                    if found:
-                        project["lat"], project["lon"] = found["lat"], found["lon"]
-                        project["address"] = new_address
-                        _save_state()
-                        st.success("Ubicación aproximada encontrada. Podés ajustar el punto haciendo clic en el mapa.")
-                        st.rerun()
-                    else:
-                        st.warning("No encontramos esa dirección. Probá agregar calle, altura y localidad.")
-                except requests.RequestException as exc:
-                    st.error(f"No se pudo consultar el servicio de mapas: {type(exc).__name__}")
+                st.error(f"No se pudo identificar la parcela: {type(exc).__name__}")
+        parcel = project.get("parcel") or {}
+        if parcel.get("status") == "located":
+            st.success("Dirección normalizada e identificador catastral recuperado.")
+        elif parcel.get("status") in ("located_without_parcel_id", "geocoded_approximate"):
+            st.warning("Ubicación encontrada; parcela y geometría catastral aún no verificadas.")
+        elif parcel.get("message"):
+            st.info(parcel["message"])
+        if parcel.get("smp"):
+            st.write("**SMP:** " + str(parcel["smp"]))
+        if parcel.get("source"):
+            st.caption("Fuente: " + parcel["source"])
         if project.get("lat") is not None:
             st.link_button("Ver ubicación en OpenStreetMap", f'https://www.openstreetmap.org/?mlat={project["lat"]}&mlon={project["lon"]}#map=18/{project["lat"]}/{project["lon"]}')
         if project["jurisdiction"] == "CABA":
@@ -212,9 +202,9 @@ def render_project_workspace(consult, api_key, model):
             st.rerun()
 
     with st.expander("Análisis preliminar del proyecto"):
-        st.caption("Cálculos aritméticos orientativos. No equivalen a indicadores urbanísticos ni verifican normativa.")
-        area = float(project.get("width") or 0) * float(project.get("depth") or 0)
-        st.metric("Superficie rectangular estimada", f"{area:.2f} m²" if area else "Sin datos suficientes")
+        st.caption("Solo se calcula con superficie catastral recuperada de una fuente oficial.")
+        area = float((project.get("parcel") or {}).get("area_m2") or 0)
+        st.metric("Superficie catastral verificada", f"{area:.2f} m²" if area else "Sin datos suficientes")
         with st.form(f'analysis_{project["id"]}'):
             footprint = st.number_input("Superficie cubierta en planta baja (m²)", min_value=0.0)
             total = st.number_input("Superficie total proyectada (m²)", min_value=0.0)

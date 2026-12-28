@@ -197,9 +197,15 @@ def render_project_workspace(consult, api_key, model):
         if records:
             with st.expander("Datos parcelarios y urbanísticos recuperados de Ciudad 3D"):
                 st.caption("Respuestas originales del endpoint EPOK configurado por Ciudad 3D (ambiente QA). Cada sección puede estar incompleta y requiere validación.")
+                st.caption("Estado de consulta: " + str(urbanism.get("status", "sin estado")))
                 for section, payload in records.items():
                     st.markdown("**" + section.replace("_", " ").title() + "**")
                     st.json(payload)
+                errors = urbanism.get("errors") or {}
+                if errors:
+                    st.warning("Servicios sin respuesta válida en esta consulta:")
+                    for section, error in errors.items():
+                        st.write(f"- {section}: {error}")
                 for source_url in urbanism.get("source_urls", []):
                     st.markdown("[Consultar endpoint oficial](" + source_url + ")")
         elif parcel.get("smp"):

@@ -192,6 +192,19 @@ def render_project_workspace(consult, api_key, model):
             st.write("**SMP:** " + str(parcel["smp"]))
         if parcel.get("source"):
             st.caption("Fuente: " + parcel["source"])
+        urbanism = parcel.get("urbanism") or {}
+        records = urbanism.get("records") or {}
+        if records:
+            with st.expander("Datos parcelarios y urbanísticos recuperados de Ciudad 3D"):
+                st.caption("Respuestas originales de la API oficial EPOK. Cada sección puede estar incompleta.")
+                for section, payload in records.items():
+                    st.markdown("**" + section.replace("_", " ").title() + "**")
+                    st.json(payload)
+                for source_url in urbanism.get("source_urls", []):
+                    st.markdown("[Consultar endpoint oficial](" + source_url + ")")
+        elif parcel.get("smp"):
+            st.info("Se identificó un SMP, pero Ciudad 3D no devolvió datos parcelarios en esta consulta.")
+
         if project.get("lat") is not None:
             st.link_button("Ver ubicación en OpenStreetMap", f'https://www.openstreetmap.org/?mlat={project["lat"]}&mlon={project["lon"]}#map=18/{project["lat"]}/{project["lon"]}')
         if project["jurisdiction"] == "CABA":

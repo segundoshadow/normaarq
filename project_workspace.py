@@ -221,7 +221,7 @@ def render_project_workspace(consult, api_key, model):
                     for section, error in errors.items():
                         st.write(f"- {section}: {error}")
                 for source_url in urbanism.get("source_urls", []):
-                    st.markdown("[Consultar endpoint oficial](" + source_url + ")")
+                    st.markdown("[Consultar respuesta EPOK (ambiente QA)](" + source_url + ")")
         elif parcel.get("smp"):
             st.info("Se identificó un SMP, pero Ciudad 3D no devolvió datos parcelarios en esta consulta.")
 

@@ -45,6 +45,10 @@ def fetch_epok_parcel_data(smp):
         "affectations": "/cur3d/afectaciones/",
         "heritage": "/cur3d/fichadecatalogacion/",
         "national_heritage": "/cur3d/monumento_historico_nacional/",
+        "works": "/cur3d/obras/",
+        "sade": "/cur3d/sade/",
+        "inspections": "/cur3d/inspecciones/",
+        "parcel_status": "/cur3d/constitucion_estado_parcelario/",
     }
     result = {"status": "partial", "source": "Ciudad 3D / API EPOK", "smp": str(smp), "records": {}, "errors": {}}
     for key, path in endpoints.items():

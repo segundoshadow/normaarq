@@ -181,7 +181,7 @@ def render_project_workspace(consult, api_key, model):
         if new_address != project.get("address"):
             project["address"] = new_address
             project["lat"], project["lon"] = None, None
-            project.pop("_last_map_click", None)
+            # Keep the last map event marker so Streamlit cannot replay a stale click.
             invalidate_parcel_data(project)
             _save_state()
         if st.button("Actualizar identificación parcelaria", key=f'geocode_{project["id"]}'):

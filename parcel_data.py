@@ -56,16 +56,23 @@ def lookup_caba_parcel(address):
         "x": x, "y": y, "output": "lonlat",
     })
     coords = _ok_result(converted)
+    if not isinstance(coords, dict):
+        return {"status": "incomplete", "message": "USIG devolvió coordenadas en un formato no reconocido."}
     lon, lat = coords.get("x"), coords.get("y")
-    smp_data = _json_get(USIG_GEOCODER + "/smp", {
-        "cod_calle": street_code, "altura": normalized_number,
-    })
-    smp_result = _ok_result(smp_data)
-    smp = smp_result.get("smp") or smp_result.get("SMP")
-    if not smp and all(k in smp_result for k in ("seccion", "manzana", "parcela")):
-        smp = "-".join(str(smp_result[k]) for k in ("seccion", "manzana", "parcela"))
-    if not smp and isinstance(smp_result.get("smp"), dict):
-        smp = smp_result["smp"].get("smp")
+    smp = None
+    try:
+        smp_data = _json_get(USIG_GEOCODER + "/smp", {
+            "cod_calle": street_code, "altura": normalized_number,
+        })
+        smp_result = _ok_result(smp_data)
+        if isinstance(smp_result, dict):
+            smp = smp_result.get("smp") or smp_result.get("SMP")
+            if not smp and all(k in smp_result for k in ("seccion", "manzana", "parcela")):
+                smp = "-".join(str(smp_result[k]) for k in ("seccion", "manzana", "parcela"))
+            if isinstance(smp, dict):
+                smp = smp.get("smp")
+    except (requests.RequestException, ValueError, TypeError):
+        smp = None
     if lon is None or lat is None:
         return {"status": "incomplete", "message": "Se normalizó la dirección, pero no se pudo convertir su coordenada."}
     return {

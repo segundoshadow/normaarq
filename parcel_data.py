@@ -129,7 +129,7 @@ def lookup_caba_parcel(address):
         "lat": float(lat), "lon": float(lon),
         "smp": str(smp) if smp else None,
         "urbanism": epok,
-        "area_m2": _find_numeric_field(epok.get("records", {}).get("buildability", {}), {"superficie_parcela", "superficie"}),
+        "area_m2": _find_numeric_field(epok.get("records", {}).get("buildability", {}), {"superficie_parcela"}),
         "source": "USIG · Gobierno de la Ciudad de Buenos Aires",
         "source_url": "https://ws.usig.buenosaires.gob.ar/geocoder/2.2",
         "verified_at": None,

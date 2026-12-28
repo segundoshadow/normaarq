@@ -10,7 +10,7 @@ La aplicación organiza el trabajo en tres secciones:
 - **Biblioteca normativa:** permite explorar los documentos incorporados y consultar sus datos de procedencia. La incorporación y edición de documentos requiere acceso administrativo.
 - **Fuentes y criterios:** reúne los portales oficiales, las reglas de trazabilidad y las limitaciones de la plataforma.
 
-**Mis obras** está diseñada inicialmente para un único arquitecto. Las obras, ubicaciones y conversaciones se guardan en una tabla privada de Supabase y se recuperan entre sesiones; no requiere cuentas de usuario. El mapa usa OpenStreetMap y permite ubicar una dirección con geocodificación gratuita bajo demanda. Para CABA incluye un acceso a Ciudad 3D como consulta oficial complementaria. La migración `008_single_architect_workspace.sql` crea la tabla de persistencia.
+**Mis obras** está diseñada inicialmente para un único arquitecto. Las obras, ubicaciones y conversaciones se guardan en una tabla privada de Supabase y se recuperan entre sesiones; no requiere cuentas de usuario. Al crear una obra, la dirección es el dato territorial requerido. En CABA se consulta USIG para normalizar y geocodificar la dirección e intentar recuperar el SMP; en Provincia de Buenos Aires se obtiene únicamente una ubicación aproximada mediante Nominatim. Una coordenada o un SMP no equivalen a una ficha catastral completa: superficie, medidas, geometría, zonificación, edificabilidad, usos y afectaciones solo se incorporan cuando una fuente oficial los devuelve y se conserva su procedencia. El mapa usa OpenStreetMap. Para CABA se enlaza Ciudad 3D como fuente oficial complementaria. La migración `008_single_architect_workspace.sql` crea la tabla de persistencia.
 
 Cuando la biblioteca local no aporta coincidencias, el asistente intenta recuperar documentos de portales oficiales de CABA y Provincia de Buenos Aires. La localización web no certifica por sí sola la vigencia ni la exhaustividad normativa.
 
@@ -42,9 +42,9 @@ No guardar credenciales en el repositorio ni compartirlas con usuarios de prueba
 - La migración 007 habilita coincidencia exacta por número de artículo, incluidos sufijos como «bis».
 - Los documentos, páginas, artículos, relaciones y versiones se almacenan en Supabase; los PDF originales se guardan en un bucket privado.
 
-## Alcance y límites
+## Identificación parcelaria y fuentes geográficas\n\n- USIG Geocoder CABA: https://ws.usig.buenosaires.gob.ar/geocoder/2.2\n- USIG REST: https://ws.usig.buenosaires.gob.ar/rest\n- Catastro CABA: https://datosabiertos-apis.buenosaires.gob.ar/BA_Root/Documentacion?schema_name=catastro (el portal informa suspensión de APIs de datos catastrales).\n- Ciudad 3D: https://ciudad3d.buenosaires.gob.ar/\n- Geocodificación aproximada PBA: https://nominatim.org/\n\n## Alcance y límites
 
-NormaArq facilita la localización y trazabilidad documental. No determina automáticamente la norma aplicable, no certifica vigencia, no reconstruye por sí sola toda la cadena de modificatorias y no emite dictámenes jurídicos.
+La identificación parcelaria automática está en desarrollo y tiene cobertura inicial desigual: CABA dispone de servicios USIG documentados para geocodificación y búsqueda de SMP; la API pública de Catastro figura suspendida en el portal BA Data, por lo que no se presupone acceso a superficie o geometría catastral. La API EPOK/Ciudad 3D no publica en su documentación abierta un contrato estable de consulta parcelaria para terceros. En Provincia de Buenos Aires no existe aquí una integración parcelaria provincial/municipal unificada: la geocodificación aproximada no recupera datos catastrales ni normativa municipal. NormaArq no debe presentar datos inferidos como oficiales, no certifica vigencia, no reconstruye por sí sola toda la cadena de modificatorias y no emite dictámenes jurídicos.
 
 Los artículos extraídos automáticamente deben contrastarse con su fuente oficial. El análisis de proyecto es aritmético: no calcula FOS/FOT normativos, edificabilidad ni factibilidad urbanística. No hay OCR para PDF escaneados.
 

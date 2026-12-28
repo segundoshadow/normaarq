@@ -63,6 +63,12 @@ def _save_state():
     )
 
 
+def invalidate_parcel_data(project, message="La ubicación cambió. Actualizá la identificación parcelaria antes de consultar datos del lote."):
+    """Evita reutilizar un SMP o atributos catastrales de una ubicación anterior."""
+    project["parcel"] = {"status": "pending", "message": message}
+    project.pop("address_normalized", None)
+
+
 def render_project_workspace(consult, api_key, model):
     _init_state()
     st.markdown('<div class="kicker">ESPACIO DE TRABAJO</div><h1 class="page-title">Mis obras</h1><p class="page-intro">Seleccioná o creá una obra para reunir sus datos, ubicación y consultas.</p>', unsafe_allow_html=True)
@@ -94,6 +100,7 @@ def render_project_workspace(consult, api_key, model):
                         parcel = locate_project(address.strip(), jurisdiction)
                         project["parcel"] = parcel
                         project["lat"], project["lon"] = parcel.get("lat"), parcel.get("lon")
+                        project["address_normalized"] = parcel.get("address_normalized")
                     except Exception as exc:
                         project["parcel"] = {"status": "error", "message": f"Servicio geográfico no disponible ({type(exc).__name__})."}
                 st.session_state.normaarq_projects.append(project)
@@ -155,6 +162,10 @@ def render_project_workspace(consult, api_key, model):
         ):
             project["lat"], project["lon"] = clicked["lat"], clicked["lng"]
             project["_last_map_click"] = [clicked["lat"], clicked["lng"]]
+            invalidate_parcel_data(
+                project,
+                "El punto se ajustó manualmente. Volvé a identificar la parcela para evitar usar datos catastrales de la ubicación anterior.",
+            )
             try:
                 _save_state()
             except Exception as exc:
@@ -169,6 +180,9 @@ def render_project_workspace(consult, api_key, model):
         new_address = st.text_input("Dirección / referencia", value=project.get("address", ""), key=f'addr_{project["id"]}')
         if new_address != project.get("address"):
             project["address"] = new_address
+            project["lat"], project["lon"] = None, None
+            project.pop("_last_map_click", None)
+            invalidate_parcel_data(project)
             _save_state()
         if st.button("Actualizar identificación parcelaria", key=f'geocode_{project["id"]}'):
             try:

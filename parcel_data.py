@@ -57,6 +57,23 @@ def fetch_epok_parcel_data(smp):
     return result
 
 
+def _find_numeric_field(value, field_names):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key in field_names and isinstance(item, (int, float)) and not isinstance(item, bool):
+                return float(item)
+        for item in value.values():
+            found = _find_numeric_field(item, field_names)
+            if found is not None:
+                return found
+    elif isinstance(value, list):
+        for item in value:
+            found = _find_numeric_field(item, field_names)
+            if found is not None:
+                return found
+    return None
+
+
 def lookup_caba_parcel(address):
     """Resuelve una dirección de CABA a centroide y SMP con servicios USIG."""
     parts = _address_parts(address)
@@ -107,7 +124,7 @@ def lookup_caba_parcel(address):
         "address_normalized": f"{normalized_street} {normalized_number}, CABA",
         "lat": float(lat), "lon": float(lon),
         "smp": str(smp) if smp else None,
-        "urbanism": epok,
+        "urbanism": epok,\n        "area_m2": _find_numeric_field(epok.get("records", {}).get("buildability", {}), {"superficie_parcela", "superficie"}),
         "source": "USIG · Gobierno de la Ciudad de Buenos Aires",
         "source_url": "https://ws.usig.buenosaires.gob.ar/geocoder/2.2",
         "verified_at": None,

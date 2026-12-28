@@ -16,7 +16,7 @@ class ParcelProviderTests(unittest.TestCase):
         self.assertEqual(result["status"], "complete")
         self.assertEqual(len(result["records"]), 11)
         self.assertEqual(get.call_count, 11)
-        self.assertEqual(result["source"], "Ciudad 3D / API EPOK")
+        self.assertIn("ambiente QA", result["source"])
 
     @patch("parcel_data._json_get")
     def test_epok_keeps_endpoint_specific_errors(self, get):

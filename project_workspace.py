@@ -6,7 +6,7 @@ import requests
 import streamlit as st
 import time
 from uuid import uuid4
-from storage import load_single_architect_workspace, save_single_architect_workspace
+from storage import load_single_architect_workspace, save_single_architect_workspace\nfrom parcel_data import locate_project
 from streamlit_folium import st_folium
 
 DEFAULT_CENTER = (-34.6037, -58.3816)
@@ -80,8 +80,6 @@ def render_project_workspace(consult, api_key, model):
                 jurisdiction = st.selectbox("Jurisdicción", ["CABA", "Provincia de Buenos Aires"])
                 address = st.text_input("Dirección o referencia", placeholder="Calle, altura, localidad")
             with c2:
-                width = st.number_input("Ancho del terreno (m)", min_value=0.0, max_value=10000.0, value=0.0, step=0.1)
-                depth = st.number_input("Largo del terreno (m)", min_value=0.0, max_value=10000.0, value=0.0, step=0.1)
             create = st.form_submit_button("Crear obra", type="primary")
         if create:
             if not name.strip():
@@ -90,10 +88,10 @@ def render_project_workspace(consult, api_key, model):
                 project = {
                     "id": str(uuid4()),
                     "name": name.strip(), "jurisdiction": jurisdiction,
-                    "address": address.strip(), "width": width or None, "depth": depth or None,
+                    "address": address.strip(), "width": None, "depth": None, "parcel": {"status": "pending"},
                     "lat": None, "lon": None, "chat": [],
                 }
-                st.session_state.normaarq_projects.append(project)
+                if address.strip():\n                    try:\n                        parcel = locate_project(address.strip(), jurisdiction)\n                        project["parcel"] = parcel\n                        project["lat"], project["lon"] = parcel.get("lat"), parcel.get("lon")\n                    except Exception as exc:\n                        project["parcel"] = {"status": "error", "message": f"Servicio geográfico no disponible ({type(exc).__name__})."}\n                st.session_state.normaarq_projects.append(project)
                 st.session_state.normaarq_active_project = project["id"]
                 st.session_state.normaarq_project_selector = project["id"]
                 try:
